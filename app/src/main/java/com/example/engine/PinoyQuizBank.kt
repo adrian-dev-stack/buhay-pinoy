@@ -516,6 +516,85 @@ object PinoyQuizBank {
         )
     )
 
+    private val educationLetQuestions = listOf(
+        QuizQuestion(
+            prompt = "PRC LET (Education): Alin sa mga sumusunod ang pangunahing batas na nagtatag ng K-12 Basic Education Program sa Pilipinas?",
+            choices = listOf(
+                "RA 10533 (Enhanced Basic Education Act of 2013)",
+                "RA 9003 (Ecological Solid Waste Act)",
+                "RA 10913 (Anti-Distracted Driving Act)",
+                "RA 7394 (Consumer Act)"
+            ),
+            correctIndex = 0,
+            explanation = "Ang RA 10533 ang Enhanced Basic Education Act of 2013 na nagpatupad ng K-12 curriculum."
+        ),
+        QuizQuestion(
+            prompt = "PRC LET (Education): Ano ang tawag sa pag-assess ng estudyante HABANG nagtuturo para agad malaman ang kahinaan nila?",
+            choices = listOf(
+                "Summative Assessment",
+                "Formative Assessment",
+                "Placement Exam",
+                "Entrance Exam"
+            ),
+            correctIndex = 1,
+            explanation = "Formative assessment ang ginagamit habang nagaganap ang pagtuturo para magbigay ng agarang feedback."
+        ),
+        QuizQuestion(
+            prompt = "PRC LET (Education): Ayon sa Code of Ethics for Professional Teachers, ano ang dapat gawin ng guro kapag nahihirapan ang mag-aaral?",
+            choices = listOf(
+                "Pahiyain sa harap ng buong klase",
+                "Bigyan ng patas na gabay, remedial help, at respeto",
+                "Huwag na lang pansinin hanggang matapos ang taon",
+                "Bawasan agad ang grades nang walang dahilan"
+            ),
+            correctIndex = 1,
+            explanation = "Dapat laging propesyonal, makatarungan, at mapagkalinga ang guro sa bawat estudyante."
+        ),
+        QuizQuestion(
+            prompt = "PRC LET (Education): Sino ang may-akda ng 'Noli Me Tangere' at 'El Filibusterismo' na itinuturo sa ilalim ng Rizal Law (RA 1425)?",
+            choices = listOf("Andres Bonifacio", "Dr. Jose P. Rizal", "Apolinario Mabini", "Emilio Jacinto"),
+            correctIndex = 1,
+            explanation = "Si Dr. Jose P. Rizal ang pambansang bayani na sumulat ng Noli Me Tangere at El Filibusterismo."
+        )
+    )
+
+    private val architectureAleQuestions = listOf(
+        QuizQuestion(
+            prompt = "PRC ALE (Architecture): Anong batas sa Pilipinas ang kilala bilang National Building Code of the Philippines?",
+            choices = listOf("PD 1096", "RA 10963", "PD 851", "RA 8293"),
+            correctIndex = 0,
+            explanation = "Ang Presidential Decree No. 1096 (PD 1096) ang National Building Code of the Philippines."
+        ),
+        QuizQuestion(
+            prompt = "PRC ALE (Architecture): Sa tropical Philippine architecture (tulad ng Bahay Kubo at Bahay na Bato), bakit mahalaga ang malalaking bintana at mataas na kisame?",
+            choices = listOf(
+                "Para mas mainit sa loob",
+                "Para sa passive cooling at natural cross-ventilation laban sa init ng Pilipinas",
+                "Para mas mahal ang pintura",
+                "Para walang makapasok na liwanag"
+            ),
+            correctIndex = 1,
+            explanation = "Natural cross-ventilation at passive cooling ang pundasyon ng tropical architecture sa Pilipinas."
+        ),
+        QuizQuestion(
+            prompt = "PRC ALE (Architecture): Ano ang pangunahing layunin ng BP 344 (Accessibility Law) sa disenyo ng mga gusali sa Pilipinas?",
+            choices = listOf(
+                "Pampaganda lang ng facade",
+                "Masiguro na accessible at ligtas ang gusali para sa Persons with Disabilities (PWDs) at Seniors",
+                "Dagdagan ang parking fee",
+                "Bawasan ang bilang ng hagdan"
+            ),
+            correctIndex = 1,
+            explanation = "Ang Batas Pambansa Blg. 344 ay nag-aatas ng ramps, handrails, at accessible facilities para sa PWDs."
+        ),
+        QuizQuestion(
+            prompt = "PRC ALE (Architecture): Anong sukat sa plano ang karaniwang ginagamit para ipakita ang relasyon ng gusali sa kalsada at katabing lote?",
+            choices = listOf("Site Development Plan", "Electrical Riser Diagram", "Door Schedule", "Plumbing Isometric"),
+            correctIndex = 0,
+            explanation = "Ang Site Development Plan ang nagpapakita ng lote, setbacks, building footprint, at kalsada."
+        )
+    )
+
     private fun pickQuestions(bank: List<QuizQuestion>): List<QuizQuestion> =
         bank.shuffled().take(3)
 
@@ -533,6 +612,8 @@ object PinoyQuizBank {
             degreeName.contains("Nursing", ignoreCase = true) -> nursingPrcQuestions
             degreeName.contains("Accountancy", ignoreCase = true) -> accountancyPrcQuestions
             degreeName.contains("Civil", ignoreCase = true) -> civilEngPrcQuestions
+            degreeName.contains("Education", ignoreCase = true) -> educationLetQuestions
+            degreeName.contains("Architecture", ignoreCase = true) -> architectureAleQuestions
             else -> stateUniversityQuestions
         }
         return ActiveQuizChallenge(

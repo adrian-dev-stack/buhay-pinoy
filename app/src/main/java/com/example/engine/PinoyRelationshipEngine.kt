@@ -308,6 +308,23 @@ object PinoyRelationshipEngine {
                 )
             }
 
+            // Romantic anniversary celebrations!
+            if (person.role.isRomanticActive() && nextYears in setOf(5, 10, 20, 25)) {
+                val annivLabel = when (nextYears) {
+                    25 -> "Silver Anniversary (25 Years!)"
+                    else -> "${nextYears}th Anniversary"
+                }
+                nextRel = (nextRel + 10).coerceIn(0, 100)
+                happinessDelta += 8
+                visibleLogs.add(
+                    JournalEntry(
+                        newAge,
+                        EventCategory.FAMILY,
+                        "Happy $annivLabel niyo ni ${person.name}! Nag-celebrate kayo nang masaya (+8 Saya)!"
+                    ).encode()
+                )
+            }
+
             // Romantic breakup risk if partner relationship drops dangerously low
             if (person.role.isRomanticActive() && nextRel < 15 && Random.nextInt(100) < 60) {
                 nextRole = RelationshipRole.EX

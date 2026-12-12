@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -22,16 +23,19 @@ import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material.icons.filled.Work
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +43,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -68,11 +74,26 @@ fun CareerEduTab(
     onJoinSchoolClub: (SchoolClubType) -> Unit,
     onApplyCareer: (CareerOption) -> Unit,
     onWorkHarder: () -> Unit,
-    onUpgradeSariSari: () -> Unit
+    onUpgradeSariSari: () -> Unit,
+    onResignJob: () -> Unit = {}
 ) {
     val extra = life.extraState()
     var selectedDegree by remember { mutableStateOf(PinoyCatalog.degrees.first()) }
     var showCollegePicker by remember { mutableStateOf(false) }
+    var selectedCategory by remember { mutableStateOf("Lahat") }
+    var eligibleOnly by remember { mutableStateOf(false) }
+    var showResignDialog by remember { mutableStateOf(false) }
+
+    val jobCategories = remember {
+        listOf("Lahat") + PinoyCatalog.careers.map { it.category }.distinct()
+    }
+    val filteredCareers = remember(life, selectedCategory, eligibleOnly) {
+        PinoyCatalog.careers.filter { c ->
+            val catOk = selectedCategory == "Lahat" || c.category == selectedCategory
+            val eligOk = !eligibleOnly || PinoyCatalog.eligibilityMessage(life, c) == null
+            catOk && eligOk
+        }
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -351,22 +372,74 @@ fun CareerEduTab(
 
                     if (life.monthlySalaryPesos > 0L) {
                         val raiseLeft = extra.remainingUses("raise", 1)
-                        Button(
-                            onClick = onWorkHarder,
-                            enabled = !extra.isInJail && raiseLeft > 0,
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = TropicalTeal),
+                        val yearsIntoCycle = (life.careerYears % 2L).toInt()
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (life.hasCompanyHmo()) {
+                                Surface(
+                                    color = PinoyGreen.copy(alpha = 0.14f),
+                                    shape = RoundedCornerShape(50)
+                                ) {
+                                    Text(
+                                        text = "Company HMO Active (-35% Ospital)",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = PinoyGreen,
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = "Auto-Raise: ${yearsIntoCycle}/2 yrs",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        LinearProgressIndicator(
+                            progress = { if (yearsIntoCycle == 0) 0.5f else 1.0f },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(48.dp)
-                                .testTag("work_harder_raise_button")
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(50)),
+                            color = TropicalTeal,
+                            trackColor = TropicalTeal.copy(alpha = 0.18f),
+                            strokeCap = StrokeCap.Round
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(Icons.Filled.TrendingUp, contentDescription = null)
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                if (raiseLeft > 0) "Sipagan & Humingi ng Raise (1x/yr)"
-                                else "Nag-request na ng Raise (Next Year Ulit)"
-                            )
+                            Button(
+                                onClick = onWorkHarder,
+                                enabled = !extra.isInJail && raiseLeft > 0,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = TropicalTeal),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .testTag("work_harder_raise_button")
+                            ) {
+                                Icon(Icons.Filled.TrendingUp, contentDescription = null)
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    if (raiseLeft > 0) "Hingi ng Raise (1x/yr)"
+                                    else "Raise Done (Next Yr)",
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = { showResignDialog = true },
+                                enabled = !extra.isInJail,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .testTag("resign_job_button")
+                            ) {
+                                Text("Resign", color = MaterialTheme.colorScheme.error)
+                            }
                         }
                     }
 
@@ -411,14 +484,53 @@ fun CareerEduTab(
 
         // Pinoy Job Board (Fame, Politics, BPO, OFW, Corporate, Licensed, Local)
         item {
-            Text(
-                text = "Pinoy Job Board (Fame, Politics, BPO, OFW & Local)",
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(top = 4.dp)
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Pinoy Job Board (${filteredCareers.size})",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    FilterChip(
+                        selected = eligibleOnly,
+                        onClick = { eligibleOnly = !eligibleOnly },
+                        label = { Text("Eligible Lang", style = MaterialTheme.typography.labelSmall) },
+                        modifier = Modifier.testTag("job_eligible_only_chip")
+                    )
+                }
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(jobCategories) { cat ->
+                        FilterChip(
+                            selected = selectedCategory == cat,
+                            onClick = { selectedCategory = cat },
+                            label = { Text(cat, style = MaterialTheme.typography.labelSmall) }
+                        )
+                    }
+                }
+            }
         }
 
-        items(PinoyCatalog.careers, key = { it.id }) { career ->
+        if (filteredCareers.isEmpty()) {
+            item {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Walang trabaho na tugma sa filter ngayon. I-off ang 'Eligible Lang' para makita ang requirements!",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(14.dp)
+                    )
+                }
+            }
+        }
+
+        items(filteredCareers, key = { it.id }) { career ->
             val blocker = PinoyCatalog.eligibilityMessage(life, career)
             val isCurrent = life.careerId == career.id
             Card(
@@ -497,5 +609,33 @@ fun CareerEduTab(
                 }
             }
         }
+    }
+
+    if (showResignDialog) {
+        AlertDialog(
+            onDismissRequest = { showResignDialog = false },
+            title = { Text("Mag-Resign sa Trabaho?") },
+            text = {
+                Text(
+                    "Sigurado ka bang magre-resign bilang ${life.careerTitle} (${formatPesos(life.monthlySalaryPesos)}/mo)? Mawawalan ka ng monthly salary hanggang makahanap ng bagong trabaho, pero bababa ang burnout at stress mo!"
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showResignDialog = false
+                        onResignJob()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text("Oo, Mag-Resign")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResignDialog = false }) {
+                    Text("Huwag Muna")
+                }
+            }
+        )
     }
 }

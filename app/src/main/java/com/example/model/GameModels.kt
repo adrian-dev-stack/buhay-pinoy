@@ -506,6 +506,86 @@ enum class TravelDestination(
     )
 }
 
+enum class PinoyIllness(
+    val label: String,
+    val healthDrainPerYear: Int,
+    val happinessDrainPerYear: Int,
+    val description: String
+) {
+    NONE("Walang Sakit", 0, 0, "Malusog ang pangangatawan mo ngayon."),
+    TRANGKASO("Trangkaso / Severe Flu", 6, 4, "Mataas na lagnat at sakit ng katawan — kailangan ng pahinga at gamot."),
+    DENGUE("Dengue Fever", 12, 8, "Bumababa ang platelets dahil sa kagat ng lamok — magpa-ospital agad!"),
+    HYPERTENSION("High Blood / Hypertension", 8, 5, "Mataas ang BP dahil sa stress, puyat, at maalat/mamantika na pagkain."),
+    DIABETES("Type 2 Diabetes", 9, 6, "Mataas ang blood sugar — kailangan ng maintenance medicine at healthy diet."),
+    ASTHMA("Asthma / Chronic Ubo", 6, 5, "Hapo sa usok ng traffic at polusyon — kailangan ng inhaler at check-up."),
+    BURNOUT_ANXIETY("Burnout & Anxiety", 5, 11, "Pagod ang isip sa kakatrabaho at bills — kailangan ng pahinga, therapy, o bakasyon.");
+
+    companion object {
+        fun fromRaw(raw: String): PinoyIllness =
+            entries.firstOrNull { it.name == raw } ?: NONE
+    }
+}
+
+enum class PinoyDiet(
+    val label: String,
+    val monthlyPesos: Long,
+    val healthPerYear: Int,
+    val happinessPerYear: Int,
+    val looksPerYear: Int,
+    val description: String
+) {
+    TIPID_CANTON(
+        label = "Tipid (Pancit Canton & Sardinas)",
+        monthlyPesos = 3_400L,
+        healthPerYear = -4,
+        happinessPerYear = -2,
+        looksPerYear = -1,
+        description = "Pinakamura sa budget, pero mataas sa sodium at nakakasira ng health!"
+    ),
+    LUTONG_BAHAY(
+        label = "Lutong Bahay / Karinderya",
+        monthlyPesos = 6_800L,
+        healthPerYear = 0,
+        happinessPerYear = 1,
+        looksPerYear = 0,
+        description = "Classic kanin + ulam sa karinderya o palengke — balanse sa bulsa."
+    ),
+    HEALTHY_GULAY(
+        label = "Healthy Meal Prep (Gulay & Isda)",
+        monthlyPesos = 12_500L,
+        healthPerYear = 4,
+        happinessPerYear = 1,
+        looksPerYear = 2,
+        description = "Fresh gulay, isda, prutas, at low-sugar — iwas high blood at maganda balat!"
+    ),
+    SOSYAL_GRABFOOD(
+        label = "GrabFood / Samgyup / Milk Tea",
+        monthlyPesos = 23_000L,
+        healthPerYear = -3,
+        happinessPerYear = 4,
+        looksPerYear = -1,
+        description = "Masarap araw-araw pero mabigat sa bulsa at may risk ng high blood!"
+    );
+
+    companion object {
+        fun fromRaw(raw: String): PinoyDiet =
+            entries.firstOrNull { it.name == raw } ?: LUTONG_BAHAY
+    }
+}
+
+enum class PinoySocioClass(
+    val label: String,
+    val badgeTag: String
+) {
+    SURVIVAL("Survival / Kayod", "Survival"),
+    LOW_INCOME("Low-Income", "Low-Income"),
+    LOWER_MIDDLE("Lower-Middle Class", "Lower-Mid"),
+    MIDDLE_CLASS("Middle Class", "Middle Class"),
+    UPPER_MIDDLE("Upper-Middle Class", "Upper-Mid"),
+    ALTA_MAYAMAN("Mayaman / Alta", "Mayaman"),
+    TYCOON("Pinoy Tycoon", "Tycoon")
+}
+
 enum class PinoyMilestone(
     val title: String,
     val subtitle: String
@@ -521,7 +601,11 @@ enum class PinoyMilestone(
     GLOBAL_PINOY("Dual Citizen / Global Pinoy", "Nakuha ang PR / Dual Citizenship abroad!"),
     JAILBREAK_LEGEND("Jailbreak Legend", "Matagumpay na nakatakas sa kulungan!"),
     MARITES_SURVIVOR("Certified Diskarte", "Nanalo sa Paluwagan o Perya Color Game!"),
-    DYNASTY_LEGACY("Pinoy Dynasty", "Itinuloy ang lahi bilang Anak (Gen 2+)!");
+    DYNASTY_LEGACY("Pinoy Dynasty", "Itinuloy ang lahi bilang Anak (Gen 2+)!"),
+    DEBT_FREE_PINOY("Utang-Free Pinoy", "Zero 5-6 & Bank Loan na may ₱250,000+ Liquid Cash!"),
+    HEALTH_BUFF("Malakas na Senior", "Umabot sa edad 50+ na 85+ pa rin ang Health!"),
+    GENEROUS_ANAK("Dakilang Breadwinner", "Breadwinner/Generous padala na 95+ ang Pamilya Ties!"),
+    CREDIT_VIP("VIP Credit Score", "Umabot ng 760+ Philippine Credit Score!");
 
     companion object {
         fun fromRaw(raw: String): PinoyMilestone? = entries.firstOrNull { it.name == raw }
@@ -547,10 +631,18 @@ data class PinoyExtraState(
     val hasDualCitizenship: Boolean = false,
     val travelsCount: Int = 0,
     val milestones: Set<PinoyMilestone> = emptySet(),
-    val yearlyActions: Map<String, Int> = emptyMap()
+    val yearlyActions: Map<String, Int> = emptyMap(),
+    val activeIllness: PinoyIllness = PinoyIllness.NONE,
+    val diet: PinoyDiet = PinoyDiet.LUTONG_BAHAY,
+    val creditScore: Int = 650,
+    val bankLoanPesos: Long = 0L,
+    val calendarYear: Int = 2025,
+    val inflationTenthsPct: Int = 35
 ) {
     val isInJail: Boolean get() = jailYearsLeft > 0
     val hasCriminalRecord: Boolean get() = criminalRecordCount > 0
+    val hasActiveIllness: Boolean get() = activeIllness != PinoyIllness.NONE
+    val inflationPercent: Double get() = (inflationTenthsPct.coerceIn(15, 95)) / 10.0
 
     fun actionUses(key: String): Int = yearlyActions[key] ?: 0
     fun remainingUses(key: String, maxPerYear: Int): Int = (maxPerYear - actionUses(key)).coerceAtLeast(0)
@@ -597,7 +689,13 @@ object ExtraStateCodec {
             "dual=${if (state.hasDualCitizenship) 1 else 0}",
             "trav=${state.travelsCount.coerceAtLeast(0)}",
             "ms=$ms",
-            "act=$act"
+            "act=$act",
+            "ill=${state.activeIllness.name}",
+            "diet=${state.diet.name}",
+            "cs=${state.creditScore.coerceIn(300, 850)}",
+            "bloan=${state.bankLoanPesos.coerceAtLeast(0L)}",
+            "yr=${state.calendarYear.coerceIn(2020, 2200)}",
+            "inf=${state.inflationTenthsPct.coerceIn(15, 95)}"
         )
         return "$EXT_META_PREFIX${parts.joinToString(";")}"
     }
@@ -679,7 +777,13 @@ object ExtraStateCodec {
             hasDualCitizenship = map["dual"] == "1",
             travelsCount = map["trav"]?.toIntOrNull()?.coerceAtLeast(0) ?: 0,
             milestones = milestones,
-            yearlyActions = yearlyActions
+            yearlyActions = yearlyActions,
+            activeIllness = PinoyIllness.fromRaw(map["ill"].orEmpty()),
+            diet = PinoyDiet.fromRaw(map["diet"].orEmpty()),
+            creditScore = map["cs"]?.toIntOrNull()?.coerceIn(300, 850) ?: 650,
+            bankLoanPesos = map["bloan"]?.toLongOrNull()?.coerceAtLeast(0L) ?: 0L,
+            calendarYear = map["yr"]?.toIntOrNull()?.coerceIn(2020, 2200) ?: 2025,
+            inflationTenthsPct = map["inf"]?.toIntOrNull()?.coerceIn(15, 95) ?: 35
         )
     }
 }
@@ -910,12 +1014,13 @@ data class MonthlyBillsBreakdown(
     val padalaPesos: Long,
     val loan56MonthlyPesos: Long,
     val vehicleMonthlyPesos: Long = 0L,
-    val mandatoryDeductionsPesos: Long = 0L
+    val mandatoryDeductionsPesos: Long = 0L,
+    val bankLoanMonthlyPesos: Long = 0L
 ) {
     val totalPesos: Long
         get() = rentPesos + meralcoPesos + waterPesos + wifiPesos +
             foodAndCommutePesos + padalaPesos + loan56MonthlyPesos +
-            vehicleMonthlyPesos + mandatoryDeductionsPesos
+            vehicleMonthlyPesos + mandatoryDeductionsPesos + bankLoanMonthlyPesos
 }
 
 data class EventChoice(
@@ -1003,7 +1108,51 @@ data class SavedLife(
 
     fun isFormalPhilippineEmployee(): Boolean {
         if (monthlySalaryPesos <= 0L || workingAbroad || extraState().isInJail) return false
-        return careerId !in setOf("FULLTIME_NEGOSYO", "CONTENT_CREATOR", "DELIVERY_RIDER")
+        return careerId !in setOf("FULLTIME_NEGOSYO", "CONTENT_CREATOR", "DELIVERY_RIDER", "TNVS_DRIVER", "VA_FREELANCER")
+    }
+
+    fun hasCompanyHmo(): Boolean {
+        if (!isFormalPhilippineEmployee()) return false
+        return careerId in setOf("BPO_AGENT", "BPO_TL", "CORP_ANALYST", "SOFTWARE_DEV", "PRC_PRO", "STARTUP_FOUNDER", "HEALTH_WORKER", "DEPED_TEACHER")
+    }
+
+    fun hasSeniorOsca(): Boolean = age >= 60L
+
+    fun regionalColMultiplier(): Double = when (hometown) {
+        "Metro Manila", "Makati / BGC", "Quezon City" -> 1.10
+        "Cebu City", "Davao City", "Tagaytay / Batangas" -> 0.96
+        else -> 0.86
+    }
+
+    fun estimated13thMonthPay(): Long =
+        if (isFormalPhilippineEmployee()) monthlySalaryPesos else 0L
+
+    fun socioEconomicClass(): PinoySocioClass {
+        val nw = netWorthPesos()
+        val inc = totalMonthlyIncome()
+        return when {
+            nw >= 25_000_000L || inc >= 400_000L -> PinoySocioClass.TYCOON
+            nw >= 5_000_000L || inc >= 180_000L -> PinoySocioClass.ALTA_MAYAMAN
+            nw >= 1_200_000L || inc >= 85_000L -> PinoySocioClass.UPPER_MIDDLE
+            nw >= 300_000L || inc >= 40_000L -> PinoySocioClass.MIDDLE_CLASS
+            inc >= 22_000L || nw >= 60_000L -> PinoySocioClass.LOWER_MIDDLE
+            inc >= 12_000L -> PinoySocioClass.LOW_INCOME
+            else -> PinoySocioClass.SURVIVAL
+        }
+    }
+
+    fun emergencyFundMonths(): Double {
+        val bills = monthlyBills().totalPesos
+        if (bills <= 0L) return if (cashPesos > 0L) 12.0 else 0.0
+        val liquid = (cashPesos + extraState().digitalBankPesos).coerceAtLeast(0L)
+        return (liquid.toDouble() / bills.toDouble()).coerceIn(0.0, 99.0)
+    }
+
+    fun creditScoreLabel(): String = when (extraState().creditScore) {
+        in 750..850 -> "Excellent (VIP)"
+        in 680..749 -> "Good"
+        in 580..679 -> "Fair"
+        else -> "High Risk"
     }
 
     fun mandatoryPayrollDeductions(): MandatoryDeductions {
@@ -1030,12 +1179,19 @@ data class SavedLife(
 
     fun sssPensionMonthly(): Long {
         val extra = extraState()
-        return if (age >= 60L && !extra.isInJail && ValidIdType.SSS in extra.ownedIds) 8_500L else 0L
+        if (age < 60L || extra.isInJail || ValidIdType.SSS !in extra.ownedIds) return 0L
+        val tenureBonus = (careerYears.coerceAtMost(25L) * 320L)
+        return 8_500L + tenureBonus
     }
 
     fun deliveryVehicleBonus(): Long {
         val extra = extraState()
-        return if (!extra.isInJail && careerId == "DELIVERY_RIDER" && extra.vehicle == VehicleTier.SCOOTER) 6_000L else 0L
+        if (extra.isInJail) return 0L
+        return when {
+            careerId == "DELIVERY_RIDER" && extra.vehicle == VehicleTier.SCOOTER -> 6_000L
+            careerId == "TNVS_DRIVER" && (extra.vehicle == VehicleTier.USED_SEDAN || extra.vehicle == VehicleTier.SUV) -> 10_000L
+            else -> 0L
+        }
     }
 
     fun sariSariMonthlyIncome(): Long = when (sariSariLevel.toInt()) {
@@ -1075,6 +1231,7 @@ data class SavedLife(
             )
         }
         val loanMonthly = if (debt56Pesos > 0L) (debt56Pesos / 10L).coerceAtLeast(1_000L) else 0L
+        val bankLoanMonthly = if (extra.bankLoanPesos > 0L) (extra.bankLoanPesos / 20L).coerceAtLeast(1_200L) else 0L
         if (extra.isInJail) {
             return MonthlyBillsBreakdown(
                 rentPesos = 0L,
@@ -1083,16 +1240,20 @@ data class SavedLife(
                 wifiPesos = 0L,
                 foodAndCommutePesos = 0L,
                 padalaPesos = 0L,
-                loan56MonthlyPesos = loanMonthly
+                loan56MonthlyPesos = loanMonthly,
+                bankLoanMonthlyPesos = bankLoanMonthly
             )
         }
         val seniorDiscount = if (age >= 60L) 0.80 else 1.0
-        val rent = housing().monthlyRentPesos
-        val meralco = if (housing() == HousingTier.PARENTS_HOUSE) {
+        val col = regionalColMultiplier()
+        val inflationBoost = 1.0 + ((extra.calendarYear - 2025).coerceIn(0, 40) * 0.008)
+        val rent = (housing().monthlyRentPesos * (if (housing() == HousingTier.PARENTS_HOUSE) 1.0 else col)).toLong()
+        val meralcoBase = if (housing() == HousingTier.PARENTS_HOUSE) {
             (electric().monthlyPesos * 0.5).toLong()
         } else {
             electric().monthlyPesos
         }
+        val meralco = (meralcoBase * inflationBoost).toLong()
         val baseWater = when {
             housing() == HousingTier.PARENTS_HOUSE -> 450L
             housing() == HousingTier.BEDSPACE -> 350L
@@ -1100,8 +1261,8 @@ data class SavedLife(
         }
         val water = (baseWater * seniorDiscount).toLong()
         val wifi = wifi().monthlyPesos
-        val baseFood = 7_500L + (childrenCount * 3_500L) + if (workingAbroad) 8_000L else 0L
-        val foodCommute = (baseFood * seniorDiscount).toLong()
+        val baseFood = extra.diet.monthlyPesos + 1_800L + (childrenCount * 3_500L) + if (workingAbroad) 8_000L else 0L
+        val foodCommute = (baseFood * col * seniorDiscount * inflationBoost).toLong()
         val padala = if (parentsAlive) padala().monthlyPesos else 0L
         val vehicleCost = extra.vehicle.monthlyCostPesos
         val payrollDed = mandatoryPayrollDeductions().totalPesos
@@ -1114,7 +1275,8 @@ data class SavedLife(
             padalaPesos = padala,
             loan56MonthlyPesos = loanMonthly,
             vehicleMonthlyPesos = vehicleCost,
-            mandatoryDeductionsPesos = payrollDed
+            mandatoryDeductionsPesos = payrollDed,
+            bankLoanMonthlyPesos = bankLoanMonthly
         )
     }
 
@@ -1126,7 +1288,7 @@ data class SavedLife(
         val storeValue = sariSariLevel * 45_000L
         val investments = extra.mp2BalancePesos + extra.digitalBankPesos
         val assets = extra.vehicle.resaleValuePesos() + extra.extraNegosyo.assetValuePesos() + realEstatePortfolioValue()
-        return (cashPesos + houseEquity + storeValue + investments + assets - debt56Pesos - unpaidBillsPesos)
+        return (cashPesos + houseEquity + storeValue + investments + assets - debt56Pesos - extra.bankLoanPesos - unpaidBillsPesos)
             .coerceIn(-50_000_000L, 999_999_999L)
     }
 

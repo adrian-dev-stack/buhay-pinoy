@@ -25,6 +25,7 @@ object PinoyEventDeck {
             }
             else -> {
                 pool += adultUniversalEvents(life)
+                pool += everydayFilipinoEvents()
                 if (life.age >= 20L) pool += berMonthsAndCulturalEvents()
                 if (life.age <= 23L && extra.schoolClub != SchoolClubType.NONE) pool += schoolClubEvents(extra.schoolClub)
                 if (extra.properties.isNotEmpty()) pool += landlordEvents()
@@ -413,6 +414,96 @@ object PinoyEventDeck {
                 EventChoice("c1", "Ibigay ang 110% clutch performance!", "PANALO! Trending ka sa buong campus at napansin ka ng pro scouts!", happinessDelta = 14, looksDelta = 8, smartsDelta = 5, healthDelta = 4),
                 EventChoice("c2", "I-share ang spotlight sa buong team/org", "Solid ang teamwork at lumakas ang respeto ng buong barkada sa'yo!", happinessDelta = 10, familyDelta = 6, smartsDelta = 5),
                 EventChoice("c3", "Mag-shoot ng vlog / backstage reel", "Dumami ang fans mo online at kumita pa ng konting sponsor prize (+₱4,000)!", cashDeltaPesos = 4_000, looksDelta = 6, happinessDelta = 8)
+            )
+        )
+    )
+
+    private fun everydayFilipinoEvents(): List<LifeEvent> = listOf(
+        LifeEvent(
+            id = "ph_11_11_sale",
+            title = "11.11 Mega Online Sale Budol!",
+            category = EventCategory.HUSTLE,
+            storyTaglish = "Midnight na at puno ang shopping cart mo ng gadgets, skincare, at 'Free Shipping' vouchers! May ₱6,500 check-out total.",
+            choices = listOf(
+                EventChoice("c1", "I-checkout lahat! Deserve mo 'yan (-₱6,500)", "Ang saya mag-unbox ng parcels buong linggo! Dagdag porma pero nabawasan ang ipon.", cashDeltaPesos = -6_500, happinessDelta = 9, looksDelta = 4),
+                EventChoice("c2", "Bilhin lang ang totoong kailangan (-₱1,200)", "Smart Pinoy shopper! May nabili ka pa rin nang hindi nasira ang budget.", cashDeltaPesos = -1_200, smartsDelta = 4, happinessDelta = 4),
+                EventChoice("c3", "I-close ang app at i-transfer sa ipon", "Self-control level 99! Walang impulse budol ngayong buwan!", smartsDelta = 6, happinessDelta = 2)
+            )
+        ),
+        LifeEvent(
+            id = "ph_videoke_curfew",
+            title = "Kapitbahay: 'My Way' ng 1:00 AM!",
+            category = EventCategory.CULTURE,
+            storyTaglish = "May trabaho ka pa bukas ng 7 AM pero todo birit pa rin sa videoke ang kapitbahay niyo kahit pasado hatinggabi na!",
+            choices = listOf(
+                EventChoice("c1", "Mag-report nang maayos sa Barangay Tanod", "Pinakiusapan ng tanod ang kapitbahay at pinatay ang speaker — nakatulog ka nang mahimbing!", healthDelta = 5, happinessDelta = 6, smartsDelta = 2),
+                EventChoice("c2", "Maki-kanta na lang at maki-pulutan!", "Laughtrip hanggang 2 AM! Mas close kayo ng kapitbahay pero puyat ka kinabukasan.", happinessDelta = 9, healthDelta = -6, familyDelta = 3),
+                EventChoice("c3", "Mag-earplugs at tiisin na lang", "Medyo puyat pero tahimik at walang gulo sa street.", healthDelta = -3, happinessDelta = -2)
+            )
+        ),
+        LifeEvent(
+            id = "ph_gov_offline",
+            title = "Government Window: 'Offline Po System'",
+            category = EventCategory.LIFE,
+            storyTaglish = "Pumila ka ng 6 AM sa branch para mag-ayos ng government records — pero pagdating sa window ng 11 AM, biglang nag-offline ang system!",
+            choices = listOf(
+                EventChoice("c1", "Gamitin ang online portal / eGovPH app", "Mas mabilis pala online! Naayos mo ang papers mo nang walang init ng ulo!", smartsDelta = 6, happinessDelta = 7),
+                EventChoice("c2", "Maghintay nang mahinahon at magkape muna (-₱180)", "Bumalik ang system ng 1:30 PM at natapos din ang papeles mo!", cashDeltaPesos = -180, happinessDelta = 4, healthDelta = -2),
+                EventChoice("c3", "Mag-rant nang malakas sa pila", "Tumaas lang ang BP mo at na-videohan ka pa ng ibang nakapila.", healthDelta = -5, happinessDelta = -7)
+            )
+        ),
+        LifeEvent(
+            id = "ph_kris_kringle",
+            title = "Office / Barkada Christmas Kris Kringle!",
+            category = EventCategory.CULTURE,
+            storyTaglish = "Theme ng exchange gift: 'Something useful worth ₱500' — pero nabunot mo ang pinaka-choosy sa grupo!",
+            choices = listOf(
+                EventChoice("c1", "Magregalo ng tumbler / coffee gift set (-₱650)", "Sobrang nagustuhan niya! Napuri ka ng buong team sa Christmas party!", cashDeltaPesos = -650, happinessDelta = 8, familyDelta = 4, looksDelta = 2),
+                EventChoice("c2", "Magregalo ng funny mug + chocolate (-₱450)", "Tawanan lahat sa party! Swak sa budget at masaya!", cashDeltaPesos = -450, happinessDelta = 6),
+                EventChoice("c3", "I-recycle ang lumang towel sa bahay", "Nahalata nila sa lumang kahon! Medyo nakakahiya sa party.", happinessDelta = -5, looksDelta = -4)
+            )
+        ),
+        LifeEvent(
+            id = "ph_streetfood_trip",
+            title = "Tuhog-Tuhog: Isaw, Kwek-Kwek & Gulaman!",
+            category = EventCategory.CULTURE,
+            storyTaglish = "Uwian na at amoy na amoy ang bagong ihaw na isaw, betamax, kwek-kwek, at malamig na sago't gulaman sa kanto!",
+            choices = listOf(
+                EventChoice("c1", "Food trip kasama ang pamilya/barkada (-₱320)", "Pinakamasarap talaga ang street food pag may sukang maanghang! Pure Pinoy joy!", cashDeltaPesos = -320, happinessDelta = 10, familyDelta = 5, healthDelta = -1),
+                EventChoice("c2", "Konting kwek-kwek lang pang-merienda (-₱80)", "Sakto lang sa craving at hindi mabigat sa tiyan!", cashDeltaPesos = -80, happinessDelta = 5),
+                EventChoice("c3", "Umuwi na lang at kumain ng gulay sa bahay", "Disiplinado sa health at tipid pa!", healthDelta = 4, smartsDelta = 2)
+            )
+        ),
+        LifeEvent(
+            id = "ph_typhoon_commute",
+            title = "Ulan sa Rush Hour — Zero Jeep & Surge Grab!",
+            category = EventCategory.LIFE,
+            storyTaglish = "Bumuhos ang malakas na ulan ng 6 PM! Baha na sa kanto, punuan lahat ng jeep, at ₱680 ang surge rate sa ride-hailing app!",
+            choices = listOf(
+                EventChoice("c1", "Mag-book ng ride-hailing para ligtas (-₱680)", "Tuyo ka nakauwi at nakaiwas sa leptospirosis at trangkaso!", cashDeltaPesos = -680, healthDelta = 4, happinessDelta = 5),
+                EventChoice("c2", "Magpalipas ng ulan sa mall/café muna (-₱220)", "Humupa ang baha ng 8 PM at nakauwi ka nang maayos!", cashDeltaPesos = -220, smartsDelta = 3, happinessDelta = 3),
+                EventChoice("c3", "Lumusong sa baha para makauwi agad", "Basa lahat ng sapatos mo at nilagnat ka kinabukasan!", healthDelta = -9, happinessDelta = -6, looksDelta = -3)
+            )
+        ),
+        LifeEvent(
+            id = "ph_jeepney_bayad",
+            title = "Classic Jeepney: 'Bayad Po! Pakisuyo!'",
+            category = EventCategory.CULTURE,
+            storyTaglish = "Nasa gitna ka ng punong jeepney at tatlong pasahero sa dulo ang nag-aabot ng ₱500 bill para sa ₱15 pamasahe. Nagkakagulo sa sukli!",
+            choices = listOf(
+                EventChoice("c1", "Maging maaasahang taga-abot at taga-bilang ng sukli", "Nagpasalamat si Manong Driver at lahat ng pasahero! Good karma buong araw!", happinessDelta = 7, smartsDelta = 3),
+                EventChoice("c2", "Mag-abot lang nang tahimik habang naka-earphones", "Smooth na biyahe hanggang babaan!", happinessDelta = 2)
+            )
+        ),
+        LifeEvent(
+            id = "ph_mall_weekend",
+            title = "Linggo sa Aircon Mall (Pampalamig!)",
+            category = EventCategory.CULTURE,
+            storyTaglish = "40°C ang init sa labas kaya nagyaya ang pamilya na mag-mall sa Linggo para magpalamig at kumain sa food court!",
+            choices = listOf(
+                EventChoice("c1", "Libre ang buong pamilya sa food court & halo-halo (-₱1,800)", "Ang saya ng Linggo niyo! Presko sa mall at busog ang lahat!", cashDeltaPesos = -1_800, familyDelta = 9, happinessDelta = 9, healthDelta = 2),
+                EventChoice("c2", "Window shopping + ice cream lang (-₱350)", "Tipid pero quality time pa rin kasama ang mahal sa buhay!", cashDeltaPesos = -350, familyDelta = 5, happinessDelta = 6),
+                EventChoice("c3", "Manatili sa bahay at mag-electric fan", "Nakatipid pero medyo mainit at bored buong araw.", happinessDelta = -3)
             )
         )
     )

@@ -61,11 +61,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -111,17 +113,26 @@ import com.example.ui.theme.PinoyPurple
 import com.example.ui.theme.PinoyRed
 import com.example.ui.theme.TropicalTeal
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CharacterHeaderCard(
     life: SavedLife,
+    onIllnessClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val netMonthly = life.netMonthlyCashflow()
+    val extra = life.extraState()
+    val socioClass = life.socioEconomicClass()
+    val netWorth = life.netWorthPesos()
+
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+        border = BorderStroke(
+            width = if (extra.hasActiveIllness) 1.5.dp else 1.dp,
+            color = if (extra.hasActiveIllness) PinoyRed.copy(alpha = 0.65f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
+        ),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
@@ -167,7 +178,7 @@ fun CharacterHeaderCard(
                             shape = RoundedCornerShape(50)
                         ) {
                             Text(
-                                text = "Edad ${life.age}",
+                                text = "Edad ${life.age} • ${extra.calendarYear}",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -202,18 +213,24 @@ fun CharacterHeaderCard(
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(
-                            text = if (life.workingAbroad) "${life.hometown} • OFW Abroad" else life.hometown,
+                            text = buildString {
+                                append(life.hometown)
+                                if (life.workingAbroad) append(" • OFW")
+                                append(" • ${socioClass.badgeTag}")
+                            },
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
 
-                // Cash Column
+                // Cash & Net Worth Column
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
                         text = formatPesos(life.cashPesos),
-                        style = PesoMonoStyle.copy(fontSize = 16.sp),
+                        style = PesoMonoStyle.copy(fontSize = 15.sp),
                         color = if (life.cashPesos >= 0L) PinoyGreen else PinoyRed
                     )
                     if (life.age >= 18L) {
@@ -230,21 +247,54 @@ fun CharacterHeaderCard(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                    if (netWorth != life.cashPesos) {
+                        Text(
+                            text = "NW ${formatPesos(netWorth)}",
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
 
-            val extra = life.extraState()
-            if (life.powerCutActive || life.debt56Pesos > 0L || life.unpaidBillsPesos > 0L || extra.isInJail || extra.generation > 1 || extra.hasDualCitizenship) {
+            val hasBadges = extra.hasActiveIllness || life.powerCutActive || life.debt56Pesos > 0L ||
+                extra.bankLoanPesos > 0L || life.unpaidBillsPesos > 0L || extra.isInJail ||
+                extra.generation > 1 || extra.hasDualCitizenship || life.hasCompanyHmo() || life.hasSeniorOsca()
+            if (hasBadges) {
                 Spacer(Modifier.height(8.dp))
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
+                    if (extra.hasActiveIllness) {
+                        AlertPill(
+                            text = "SAKIT: ${extra.activeIllness.label} (Doktor →)",
+                            bg = PinoyRed.copy(alpha = 0.16f),
+                            fg = PinoyRed,
+                            icon = Icons.Filled.LocalHospital,
+                            onClick = onIllnessClick
+                        )
+                    }
                     if (extra.isInJail) {
                         AlertPill(
                             text = "NAKAKULONG (${extra.jailYearsLeft} yrs)",
                             bg = PinoyRed.copy(alpha = 0.16f),
                             fg = PinoyRed
+                        )
+                    }
+                    if (life.hasCompanyHmo()) {
+                        AlertPill(
+                            text = "HMO Active",
+                            bg = PinoyGreen.copy(alpha = 0.14f),
+                            fg = PinoyGreen
+                        )
+                    }
+                    if (life.hasSeniorOsca()) {
+                        AlertPill(
+                            text = "OSCA Senior -20%",
+                            bg = FiestaRoyalBlue.copy(alpha = 0.14f),
+                            fg = FiestaRoyalBlue
                         )
                     }
                     if (extra.hasDualCitizenship) {
@@ -283,6 +333,13 @@ fun CharacterHeaderCard(
                             fg = PinoyRed
                         )
                     }
+                    if (extra.bankLoanPesos > 0L) {
+                        AlertPill(
+                            text = "Bank Loan: ${formatPesos(extra.bankLoanPesos)}",
+                            bg = PinoyAmber.copy(alpha = 0.15f),
+                            fg = PinoyAmber
+                        )
+                    }
                 }
             }
         }
@@ -294,9 +351,14 @@ private fun AlertPill(
     text: String,
     bg: Color,
     fg: Color,
-    icon: ImageVector? = null
+    icon: ImageVector? = null,
+    onClick: (() -> Unit)? = null
 ) {
-    Surface(color = bg, shape = RoundedCornerShape(50)) {
+    Surface(
+        color = bg,
+        shape = RoundedCornerShape(50),
+        modifier = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
+    ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -320,6 +382,47 @@ fun VitalStatsStrip(
     life: SavedLife,
     modifier: Modifier = Modifier
 ) {
+    var prevStats by remember(life.id) {
+        mutableStateOf(
+            listOf(
+                life.health.toInt(),
+                life.happiness.toInt(),
+                life.smarts.toInt(),
+                life.looks.toInt(),
+                life.familyTies.toInt()
+            )
+        )
+    }
+    var deltas by remember(life.id) { mutableStateOf(listOf(0, 0, 0, 0, 0)) }
+    var selectedTipIndex by remember(life.id) { mutableStateOf<Int?>(null) }
+
+    val currentStats = listOf(
+        life.health.toInt(),
+        life.happiness.toInt(),
+        life.smarts.toInt(),
+        life.looks.toInt(),
+        life.familyTies.toInt()
+    )
+
+    LaunchedEffect(currentStats) {
+        val diff = currentStats.indices.map { i -> currentStats[i] - prevStats[i] }
+        prevStats = currentStats
+        if (diff.any { it != 0 }) {
+            deltas = diff
+            delay(2600L)
+            deltas = listOf(0, 0, 0, 0, 0)
+        }
+    }
+
+    val extra = life.extraState()
+    val tips = listOf(
+        "Health: Bumaba kung walang gym/check-up, may ${if (extra.hasActiveIllness) extra.activeIllness.label else "sakit"}, o puro instant food. Mag-Doktor, Gym, o Healthy Diet!",
+        "Saya: Hindi nabibili ng yaman lang! Nakaka-stress ang sobrang trabaho o utang. Mag-Travel, Simba/Bayanihan, o Bonding sa pamilya!",
+        "Talino: Bumababa pag hindi nag-aaral. Mag-Review/Study, Freelance Raket, o mag-aral ng College/TESDA!",
+        "Porma: Kailangan ng grooming at pahinga. Mag-Ukay Glow Up, Gym, o Healthy Meal Prep!",
+        "Pamilya: Oras > Pera! Kahit mayaman ka, bumababa ito pag walang bonding sa Relasyon tab."
+    )
+
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.surface,
@@ -327,17 +430,98 @@ fun VitalStatsStrip(
         shape = RoundedCornerShape(18.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            StatMeter("Health", life.health.toInt(), Icons.Filled.Favorite, Modifier.weight(1f))
-            StatMeter("Saya", life.happiness.toInt(), Icons.Filled.SentimentVerySatisfied, Modifier.weight(1f))
-            StatMeter("Talino", life.smarts.toInt(), Icons.Filled.Psychology, Modifier.weight(1f))
-            StatMeter("Porma", life.looks.toInt(), Icons.Filled.Face, Modifier.weight(1f))
-            StatMeter("Pamilya", life.familyTies.toInt(), Icons.Filled.Groups, Modifier.weight(1f))
+        Column(modifier = Modifier.fillMaxWidth()) {
+            if (selectedTipIndex != null) {
+                val idx = selectedTipIndex!!
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
+                        .clickable { selectedTipIndex = null }
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = tips[idx],
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = "Close tip",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                StatMeter(
+                    label = "Health",
+                    value = currentStats[0],
+                    delta = deltas[0],
+                    icon = Icons.Filled.Favorite,
+                    selected = selectedTipIndex == 0,
+                    onClick = {
+                        PinoyAudioManager.playTap()
+                        selectedTipIndex = if (selectedTipIndex == 0) null else 0
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+                StatMeter(
+                    label = "Saya",
+                    value = currentStats[1],
+                    delta = deltas[1],
+                    icon = Icons.Filled.SentimentVerySatisfied,
+                    selected = selectedTipIndex == 1,
+                    onClick = {
+                        PinoyAudioManager.playTap()
+                        selectedTipIndex = if (selectedTipIndex == 1) null else 1
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+                StatMeter(
+                    label = "Talino",
+                    value = currentStats[2],
+                    delta = deltas[2],
+                    icon = Icons.Filled.Psychology,
+                    selected = selectedTipIndex == 2,
+                    onClick = {
+                        PinoyAudioManager.playTap()
+                        selectedTipIndex = if (selectedTipIndex == 2) null else 2
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+                StatMeter(
+                    label = "Porma",
+                    value = currentStats[3],
+                    delta = deltas[3],
+                    icon = Icons.Filled.Face,
+                    selected = selectedTipIndex == 3,
+                    onClick = {
+                        PinoyAudioManager.playTap()
+                        selectedTipIndex = if (selectedTipIndex == 3) null else 3
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+                StatMeter(
+                    label = "Pamilya",
+                    value = currentStats[4],
+                    delta = deltas[4],
+                    icon = Icons.Filled.Groups,
+                    selected = selectedTipIndex == 4,
+                    onClick = {
+                        PinoyAudioManager.playTap()
+                        selectedTipIndex = if (selectedTipIndex == 4) null else 4
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
     }
 }
@@ -346,7 +530,10 @@ fun VitalStatsStrip(
 private fun StatMeter(
     label: String,
     value: Int,
+    delta: Int,
     icon: ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val animatedProgress by animateFloatAsState(
@@ -360,18 +547,31 @@ private fun StatMeter(
         else -> PinoyRed
     }
     Column(
-        modifier = modifier,
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (selected) barColor.copy(alpha = 0.12f) else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(vertical = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, contentDescription = label, tint = barColor, modifier = Modifier.size(13.dp))
-            Spacer(Modifier.width(3.dp))
+            Spacer(Modifier.width(2.dp))
             Text(
-                text = "$value",
+                text = value.toString(),
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
             )
+            if (delta != 0) {
+                Spacer(Modifier.width(2.dp))
+                Text(
+                    text = if (delta > 0) "+$delta" else "$delta",
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                    fontWeight = FontWeight.ExtraBold,
+                    color = if (delta > 0) PinoyGreen else PinoyRed
+                )
+            }
         }
         Spacer(Modifier.height(3.dp))
         LinearProgressIndicator(
@@ -388,7 +588,8 @@ private fun StatMeter(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (selected) barColor else MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
             maxLines = 1
         )
     }
@@ -1146,14 +1347,65 @@ fun DoctorClinicBottomSheet(
                 strokeCap = StrokeCap.Round
             )
 
-            val hasPhilHealth = ValidIdType.PHILHEALTH in life.extraState().ownedIds
+            val extra = life.extraState()
+            if (extra.hasActiveIllness) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = PinoyRed.copy(alpha = 0.12f),
+                    border = BorderStroke(1.5.dp, PinoyRed),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Text(
+                            text = "Aktibong Sakit: ${extra.activeIllness.label}",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = PinoyRed
+                        )
+                        Text(
+                            text = extra.activeIllness.description,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Yearly Drain: -${extra.activeIllness.healthDrainPerYear} Health • -${extra.activeIllness.happinessDrainPerYear} Saya kung hindi gagamutin!",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = PinoyRed
+                        )
+                    }
+                }
+            }
+
+            val hasPhilHealth = ValidIdType.PHILHEALTH in extra.ownedIds
+            val hasHmo = life.hasCompanyHmo()
+            val hasSenior = life.hasSeniorOsca()
+            val discountTags = buildList {
+                if (hasPhilHealth) add("PhilHealth 40%")
+                if (hasHmo) add("HMO 35%")
+                if (hasSenior) add("Senior 20%")
+            }
+            var discountFactor = 1.0
+            if (hasPhilHealth) discountFactor *= 0.60
+            if (hasHmo) discountFactor *= 0.65
+            if (hasSenior) discountFactor *= 0.80
+
             DoctorOption.entries.forEach { option ->
-                val actualCost = if (hasPhilHealth && (option == DoctorOption.PRIVATE_CLINIC || option == DoctorOption.PRIVATE_HOSPITAL)) {
-                    (option.costPesos * 0.60).toLong()
+                val actualCost = if (option == DoctorOption.PRIVATE_CLINIC || option == DoctorOption.PRIVATE_HOSPITAL) {
+                    (option.costPesos * discountFactor).toLong()
                 } else {
                     option.costPesos
                 }
                 val canAfford = life.cashPesos >= actualCost
+                val curePct = when (option) {
+                    DoctorOption.BARANGAY_HEALTH_CENTER -> 55
+                    DoctorOption.PRIVATE_CLINIC -> 82
+                    DoctorOption.PRIVATE_HOSPITAL -> 96
+                    DoctorOption.ALBULARYO -> 25
+                }
                 val tint = when (option) {
                     DoctorOption.BARANGAY_HEALTH_CENTER -> TropicalTeal
                     DoctorOption.PRIVATE_CLINIC -> FiestaRoyalBlue
@@ -1183,8 +1435,15 @@ fun DoctorClinicBottomSheet(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Spacer(Modifier.height(4.dp))
+                            val extraHint = buildString {
+                                append(option.healthHint)
+                                if (extra.hasActiveIllness) append(" • $curePct% Cure")
+                                if (actualCost < option.costPesos && discountTags.isNotEmpty()) {
+                                    append(" • ${discountTags.joinToString("+")} Off")
+                                }
+                            }
                             Text(
-                                text = if (actualCost < option.costPesos) "${option.healthHint} • 40% PhilHealth Off!" else option.healthHint,
+                                text = extraHint,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = tint

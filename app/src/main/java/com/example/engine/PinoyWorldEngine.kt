@@ -899,10 +899,21 @@ object PinoyWorldEngine {
         check(PinoyMilestone.VIRAL_VLOGGER, extra.vloggerFollowers >= 100_000L)
         check(
             PinoyMilestone.FAME_STAR,
-            life.careerId in setOf("PRO_PBA_PLAYER", "PRO_ESPORTS", "OPM_ARTISTA", "SENATOR")
+            life.careerId in setOf("PRO_PBA_PLAYER", "PRO_ESPORTS", "OPM_ARTISTA", "SENATOR", "STARTUP_FOUNDER")
         )
         check(PinoyMilestone.GLOBAL_PINOY, extra.hasDualCitizenship)
         check(PinoyMilestone.DYNASTY_LEGACY, extra.generation >= 2)
+        check(
+            PinoyMilestone.DEBT_FREE_PINOY,
+            life.age >= 18L && life.debt56Pesos == 0L && extra.bankLoanPesos == 0L && life.cashPesos >= 250_000L
+        )
+        check(PinoyMilestone.HEALTH_BUFF, life.age >= 50L && life.health >= 85L)
+        check(
+            PinoyMilestone.GENEROUS_ANAK,
+            (life.padala() == com.example.model.PadalaTier.BREADWINNER || life.padala() == com.example.model.PadalaTier.GENEROUS) &&
+                life.familyTies >= 95L
+        )
+        check(PinoyMilestone.CREDIT_VIP, extra.creditScore >= 760)
 
         if (newlyUnlocked.isEmpty()) return life to emptyList()
 

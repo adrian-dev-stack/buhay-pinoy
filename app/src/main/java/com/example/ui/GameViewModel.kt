@@ -32,6 +32,7 @@ import com.example.model.PadalaTier
 import com.example.model.PendingArrest
 import com.example.model.PersonRelationship
 import com.example.model.PetType
+import com.example.model.PinoyDiet
 import com.example.model.QuizChallengeType
 import com.example.model.RealEstateType
 import com.example.model.RelationshipAction
@@ -665,6 +666,15 @@ class GameViewModel(
     fun joinSchoolClub(club: SchoolClubType) = runLifeAction { PinoyWorldEngine.joinSchoolClub(it, club) }
     fun goOnTravel(dest: TravelDestination) = runLifeAction { PinoyWorldEngine.goOnTravel(it, dest) }
     fun applyDualCitizenship() = runLifeAction { PinoyWorldEngine.applyDualCitizenship(it) }
+
+    // --- Filipino Realism Actions (Diet, Salary Loan, Resign, Freelance Raket, Simba/Bayanihan) ---
+
+    fun selectDiet(diet: PinoyDiet) = runLifeAction { PinoyLifeEngine.selectDiet(it, diet) }
+    fun takeSalaryLoan(amountPesos: Long) = runLifeAction { PinoyLifeEngine.takeSalaryLoan(it, amountPesos) }
+    fun repaySalaryLoan() = runLifeAction { PinoyLifeEngine.repaySalaryLoan(it) }
+    fun resignCurrentJob() = runLifeAction { PinoyLifeEngine.resignCurrentJob(it) }
+    fun doFreelanceRaket() = runLifeAction { PinoyLifeEngine.doFreelanceRaket(it) }
+    fun doBayanihanOrSimba() = runLifeAction { PinoyLifeEngine.doBayanihanOrSimba(it) }
 
     private fun persistLifeUpdate(updated: SavedLife, feedback: StatDeltaFeedback) {
         val (synced, unlockedBadges) = PinoyWorldEngine.syncMilestones(updated)

@@ -30,6 +30,8 @@ data class DegreeOption(
 object PinoyCatalog {
     val hometowns = listOf(
         "Metro Manila",
+        "Makati / BGC",
+        "Quezon City",
         "Cebu City",
         "Davao City",
         "Iloilo City",
@@ -38,7 +40,10 @@ object PinoyCatalog {
         "Laguna",
         "Pampanga",
         "Bacolod",
-        "Cagayan de Oro"
+        "Cagayan de Oro",
+        "Tagaytay / Batangas",
+        "Palawan",
+        "Zamboanga City"
     )
 
     val sampleNames = listOf(
@@ -94,9 +99,12 @@ object PinoyCatalog {
         DegreeOption("Nursing", true, "Malakas ang demand locally at pang-OFW pagka-PRC!"),
         DegreeOption("Accountancy", true, "Pwedeng CPA auditor o corporate finance manager."),
         DegreeOption("Civil Engineering", true, "Pang-construction, infrastructure, at abroad."),
+        DegreeOption("Education (BSED/BEED)", true, "May PRC LET Board Exam — DepEd public school & private teacher!"),
+        DegreeOption("Architecture", true, "May PRC ALE Board Exam — bahay, condo, at urban design!"),
         DegreeOption("Information Technology", false, "High-paying dev jobs at WFH opportunities."),
         DegreeOption("Business Administration", false, "Swak sa corporate Makati/BGC o sariling negosyo."),
-        DegreeOption("Hospitality & Tourism", false, "Fast track sa hotels, cruise ships, at Dubai.")
+        DegreeOption("Hospitality & Tourism", false, "Fast track sa hotels, cruise ships, at Dubai."),
+        DegreeOption("Communication / Media Arts", false, "PR, journalism, TV production, at digital marketing!")
     )
 
     val careers = listOf(
@@ -115,6 +123,45 @@ object PinoyCatalog {
             monthlySalaryPesos = 22_000L,
             minAge = 18,
             description = "Hawakan ang sariling oras, ingat lang sa ulan at traffic."
+        ),
+        CareerOption(
+            id = "TNVS_DRIVER",
+            title = "TNVS Grab / Jeepney Driver",
+            category = "Local",
+            monthlySalaryPesos = 28_000L,
+            minAge = 20,
+            description = "Mas malaki ang kita (+₱10k/mo) kapag may sarili kang Sedan o SUV!"
+        ),
+        CareerOption(
+            id = "VA_FREELANCER",
+            title = "Virtual Assistant / WFH Freelancer",
+            category = "Creative",
+            monthlySalaryPesos = 42_000L,
+            minAge = 18,
+            minSmarts = 58,
+            description = "US/AU client rates mula sa bahay — kailangan ng Fiber Wi-Fi at matibay na kape!"
+        ),
+        CareerOption(
+            id = "HEALTH_WORKER",
+            title = "Barangay Health / Clinic Nurse",
+            category = "Licensed",
+            monthlySalaryPesos = 24_000L,
+            minAge = 21,
+            minSmarts = 55,
+            requiresCollege = true,
+            description = "Frontliner sa komunidad — may HMO at PhilHealth benefits!"
+        ),
+        CareerOption(
+            id = "DEPED_TEACHER",
+            title = "Public School Teacher (DepEd — LPT)",
+            category = "Licensed",
+            monthlySalaryPesos = 29_000L,
+            minAge = 21,
+            minSmarts = 62,
+            requiresCollege = true,
+            requiresPrc = true,
+            requiredDegree = "Education (BSED/BEED)",
+            description = "Teacher I SG-11! Stable government benefits, chalk allowance, at 13th month!"
         ),
         CareerOption(
             id = "TESDA_TECH",
@@ -163,6 +210,17 @@ object PinoyCatalog {
             requiresCollege = true,
             requiredDegree = "Information Technology",
             description = "Remote work, mataas ang sahod, kailangan lang ng Fiber Wi-Fi."
+        ),
+        CareerOption(
+            id = "STARTUP_FOUNDER",
+            title = "Tech / PH Startup Founder",
+            category = "Corporate",
+            monthlySalaryPesos = 185_000L,
+            minAge = 24,
+            minSmarts = 80,
+            requiresCollege = true,
+            placementCostPesos = 150_000L,
+            description = "BGC pitch decks, angel investors, at high-risk/high-reward Pinoy tech!"
         ),
         CareerOption(
             id = "PRC_PRO",
@@ -320,7 +378,7 @@ object PinoyCatalog {
         careers.firstOrNull { it.id == careerId }
 
     fun careerRequiresInterview(career: CareerOption): Boolean =
-        career.id !in setOf("FAST_FOOD", "DELIVERY_RIDER", "FULLTIME_NEGOSYO")
+        career.id !in setOf("FAST_FOOD", "DELIVERY_RIDER", "TNVS_DRIVER", "FULLTIME_NEGOSYO")
 
     fun eligibilityMessage(life: SavedLife, career: CareerOption): String? {
         val extra = life.extraState()

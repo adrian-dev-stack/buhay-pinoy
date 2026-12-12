@@ -39,7 +39,9 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         setContent {
-            BuhayPinoyTheme {
+            val darkOverride by PinoyAudioManager.darkModeOverride.collectAsStateWithLifecycle()
+            val isDark = darkOverride ?: androidx.compose.foundation.isSystemInDarkTheme()
+            BuhayPinoyTheme(darkTheme = isDark) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background

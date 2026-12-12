@@ -51,7 +51,9 @@ import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material.icons.filled.VolunteerActivism
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.WorkOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -156,8 +158,17 @@ fun FamilyTab(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text("Mga Relasyon", style = MaterialTheme.typography.titleLarge)
+                            val partnerObj = livingPeople.firstOrNull { it.role.isRomanticActive() }
+                            val romanticStatus = partnerObj?.let { "${it.role.label}: ${it.name}" } ?: "Single"
+                            val barkadaCount = livingPeople.count { it.role == RelationshipRole.FRIEND || it.role == RelationshipRole.COWORKER }
+                            val avgBond = if (livingPeople.isNotEmpty()) livingPeople.map { it.relationship }.average().toInt() else 0
+                            Text(
+                                text = "$romanticStatus • ${life.childrenCount} Anak • $barkadaCount Barkada • Avg Bond $avgBond%",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                             Text(
                                 text = "${livingPeople.size} mahal sa buhay • Family Ties ${life.familyTies}/100",
                                 style = MaterialTheme.typography.bodySmall,
@@ -944,7 +955,9 @@ fun HustleTab(
     onJailStudy: () -> Unit,
     onApplyParole: () -> Unit,
     onAttemptJailEscape: () -> Unit,
-    onTriggerAiTwist: () -> Unit
+    onTriggerAiTwist: () -> Unit,
+    onFreelanceRaket: () -> Unit = {},
+    onBayanihanOrSimba: () -> Unit = {}
 ) {
     val extra = life.extraState()
     val hasPhilHealth = ValidIdType.PHILHEALTH in extra.ownedIds
@@ -1023,18 +1036,61 @@ fun HustleTab(
         }
 
         item {
+            val medicalSub = buildString {
+                if (extra.hasActiveIllness) {
+                    append("SAKIT ALERT: ${extra.activeIllness.label}! ")
+                } else {
+                    append("Health: ${life.health}/100")
+                }
+                val discounts = buildList {
+                    if (hasPhilHealth) add("PhilHealth")
+                    if (life.hasCompanyHmo()) add("HMO")
+                    if (life.hasSeniorOsca()) add("Senior -20%")
+                }
+                if (discounts.isNotEmpty()) {
+                    append(" • ${discounts.joinToString("+")} Active!")
+                } else {
+                    append(" • Health Center, Clinic, Hospital & Albularyo")
+                }
+            }
             PinoyActionCard(
                 icon = Icons.Filled.LocalHospital,
-                tint = if (life.health <= 50L) PinoyRed else TropicalTeal,
-                title = "Pumunta sa Doktor / Ospital",
-                subtitle = "Health: ${life.health}/100${if (hasPhilHealth) " • 40% PhilHealth Discount Active!" else " • Libreng Health Center, Clinic, Hospital, at Albularyo!"}",
-                buttonLabel = "Doktor",
+                tint = if (extra.hasActiveIllness || life.health <= 50L) PinoyRed else TropicalTeal,
+                title = if (extra.hasActiveIllness) "Magpagamot: ${extra.activeIllness.label}" else "Pumunta sa Doktor / Ospital",
+                subtitle = medicalSub,
+                buttonLabel = if (extra.hasActiveIllness) "Gamutin" else "Doktor",
                 testTag = "open_doctor_clinic_button",
                 onClick = onOpenDoctorClinic
             )
         }
 
         if (!extra.isInJail) {
+            item {
+                val simbaLeft = extra.remainingUses("simba", 2)
+                PinoyActionCard(
+                    icon = Icons.Filled.VolunteerActivism,
+                    tint = PinoyGreen,
+                    title = "Mag-Simba / Barangay Bayanihan (Libre)",
+                    subtitle = "Max 2x/yr • Pampagaan ng loob (+9 Saya, +5 Pamilya, +3 Health) at nakakabawas ng burnout!",
+                    buttonLabel = if (simbaLeft > 0) "Go ($simbaLeft/2)" else "Done",
+                    testTag = "bayanihan_simba_button",
+                    onClick = onBayanihanOrSimba
+                )
+            }
+
+            item {
+                val raketLeft = extra.remainingUses("raket", 2)
+                PinoyActionCard(
+                    icon = Icons.Filled.WorkOutline,
+                    tint = TropicalTeal,
+                    title = "Freelance Raket / Sideline (Base sa Talino)",
+                    subtitle = "Max 2x/yr • Tutoring, video edit, encoding — mas mataas bayad kung mataas Talino at naka-Fiber Wi-Fi!",
+                    buttonLabel = if (raketLeft > 0) "Raket ($raketLeft/2)" else "Done",
+                    testTag = "freelance_raket_button",
+                    onClick = onFreelanceRaket
+                )
+            }
+
             item {
                 val vlogLeft = extra.remainingUses("vlog", 2)
                 PinoyActionCard(

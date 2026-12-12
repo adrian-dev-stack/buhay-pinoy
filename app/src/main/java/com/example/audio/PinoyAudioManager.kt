@@ -13,6 +13,7 @@ object PinoyAudioManager {
     private const val PREFS_NAME = "buhay_pinoy_audio_prefs"
     private const val KEY_MUSIC = "music_enabled"
     private const val KEY_SFX = "sfx_enabled"
+    private const val KEY_DARK_MODE = "dark_mode_pref" // -1 = system, 0 = light, 1 = dark
 
     private var appContext: Context? = null
     private var mediaPlayer: MediaPlayer? = null
@@ -33,6 +34,9 @@ object PinoyAudioManager {
     private val _sfxEnabled = MutableStateFlow(true)
     val sfxEnabled: StateFlow<Boolean> = _sfxEnabled.asStateFlow()
 
+    private val _darkModeOverride = MutableStateFlow<Boolean?>(null)
+    val darkModeOverride: StateFlow<Boolean?> = _darkModeOverride.asStateFlow()
+
     @Synchronized
     fun init(context: Context) {
         if (appContext != null) return
@@ -42,6 +46,11 @@ object PinoyAudioManager {
         val prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         _musicEnabled.value = prefs.getBoolean(KEY_MUSIC, true)
         _sfxEnabled.value = prefs.getBoolean(KEY_SFX, true)
+        _darkModeOverride.value = when (prefs.getInt(KEY_DARK_MODE, -1)) {
+            1 -> true
+            0 -> false
+            else -> null
+        }
 
         val attrs = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_GAME)
@@ -101,6 +110,21 @@ object PinoyAudioManager {
         if (enabled) {
             playTap()
         }
+    }
+
+    @Synchronized
+    fun setDarkModeOverride(override: Boolean?) {
+        _darkModeOverride.value = override
+        val raw = when (override) {
+            true -> 1
+            false -> 0
+            null -> -1
+        }
+        appContext?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            ?.edit()
+            ?.putInt(KEY_DARK_MODE, raw)
+            ?.apply()
+        playTap()
     }
 
     private fun startBgmLocked() {

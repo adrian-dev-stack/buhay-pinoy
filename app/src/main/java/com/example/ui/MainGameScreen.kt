@@ -43,6 +43,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -66,8 +67,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -156,6 +159,8 @@ fun MainGameScreen(
 
     val musicEnabled by PinoyAudioManager.musicEnabled.collectAsStateWithLifecycle()
     val sfxEnabled by PinoyAudioManager.sfxEnabled.collectAsStateWithLifecycle()
+    val darkModeOverride by PinoyAudioManager.darkModeOverride.collectAsStateWithLifecycle()
+    val haptic = LocalHapticFeedback.current
 
     LaunchedEffect(pendingArrest) {
         if (pendingArrest != null) {
@@ -352,6 +357,7 @@ fun MainGameScreen(
                         ) {
                             Button(
                                 onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     PinoyAudioManager.playAgeUp()
                                     viewModel.ageUpOneYear()
                                 },
@@ -499,10 +505,17 @@ fun MainGameScreen(
                                 onOpenLegacyHall = { showCloudHubSheet = true }
                             )
                         } else {
-                            CharacterHeaderCard(life = life)
+                            val extra = life.extraState()
+                            CharacterHeaderCard(
+                                life = life,
+                                onIllnessClick = {
+                                    PinoyAudioManager.playTap()
+                                    showDoctorSheet = true
+                                }
+                            )
                             Spacer(Modifier.height(8.dp))
 
-                            if (life.alive && life.health <= 50L) {
+                            if (life.alive && (life.health <= 50L || extra.hasActiveIllness)) {
                                 Surface(
                                     color = PinoyRed.copy(alpha = 0.12f),
                                     shape = RoundedCornerShape(14.dp),
@@ -522,7 +535,11 @@ fun MainGameScreen(
                                         )
                                         Spacer(Modifier.width(8.dp))
                                         Text(
-                                            text = "Bumababa ang Health mo (${life.health}/100)! Magpa-doktor na!",
+                                            text = if (extra.hasActiveIllness) {
+                                                "May ${extra.activeIllness.label} ka! Magpagamot agad sa Doktor!"
+                                            } else {
+                                                "Bumababa ang Health mo (${life.health}/100)! Magpa-doktor na!"
+                                            },
                                             style = MaterialTheme.typography.bodySmall,
                                             fontWeight = FontWeight.Bold,
                                             color = PinoyRed,
@@ -605,7 +622,10 @@ fun MainGameScreen(
                                         onDepositDigitalBank = viewModel::depositDigitalBank,
                                         onWithdrawDigitalBank = { amt -> viewModel.withdrawDigitalBank(amt) },
                                         onBuyProperty = viewModel::buyProperty,
-                                        onSellProperty = viewModel::sellProperty
+                                        onSellProperty = viewModel::sellProperty,
+                                        onSelectDiet = viewModel::selectDiet,
+                                        onTakeSalaryLoan = viewModel::takeSalaryLoan,
+                                        onRepaySalaryLoan = viewModel::repaySalaryLoan
                                     )
 
                                     GameTab.CAREER -> CareerEduTab(
@@ -617,7 +637,8 @@ fun MainGameScreen(
                                         onJoinSchoolClub = viewModel::joinSchoolClub,
                                         onApplyCareer = viewModel::applyCareer,
                                         onWorkHarder = viewModel::workHarderAndAskRaise,
-                                        onUpgradeSariSari = viewModel::upgradeSariSariStore
+                                        onUpgradeSariSari = viewModel::upgradeSariSariStore,
+                                        onResignJob = viewModel::resignCurrentJob
                                     )
 
                                     GameTab.FAMILY -> FamilyTab(
@@ -653,7 +674,9 @@ fun MainGameScreen(
                                         onTriggerAiTwist = {
                                             viewModel.selectTab(GameTab.LIFE)
                                             viewModel.triggerAiPlotTwistNow()
-                                        }
+                                        },
+                                        onFreelanceRaket = viewModel::doFreelanceRaket,
+                                        onBayanihanOrSimba = viewModel::doBayanihanOrSimba
                                     )
                                 }
                             }
@@ -783,8 +806,10 @@ fun MainGameScreen(
         AudioSettingsDialog(
             musicEnabled = musicEnabled,
             sfxEnabled = sfxEnabled,
+            darkModeOverride = darkModeOverride,
             onToggleMusic = { PinoyAudioManager.setMusicEnabled(it) },
             onToggleSfx = { PinoyAudioManager.setSfxEnabled(it) },
+            onSelectDarkMode = { PinoyAudioManager.setDarkModeOverride(it) },
             onTestSfx = { PinoyAudioManager.playTrophy() },
             onDismiss = { showAudioDialog = false }
         )
@@ -795,8 +820,10 @@ fun MainGameScreen(
 private fun AudioSettingsDialog(
     musicEnabled: Boolean,
     sfxEnabled: Boolean,
+    darkModeOverride: Boolean?,
     onToggleMusic: (Boolean) -> Unit,
     onToggleSfx: (Boolean) -> Unit,
+    onSelectDarkMode: (Boolean?) -> Unit,
     onTestSfx: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -804,7 +831,7 @@ private fun AudioSettingsDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "Tunog at Musika",
+                text = "Settings, Theme & Tunog",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
@@ -812,10 +839,36 @@ private fun AudioSettingsDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(
-                    text = "I-control ang background music at sound effects ng Buhay Pinoy.",
+                    text = "I-customize ang Manila theme, background music, at sound effects ng Buhay Pinoy.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Tema (Manila Theme)", style = MaterialTheme.typography.titleSmall)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        FilterChip(
+                            selected = darkModeOverride == null,
+                            onClick = { onSelectDarkMode(null) },
+                            label = { Text("Auto", style = MaterialTheme.typography.labelSmall) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        FilterChip(
+                            selected = darkModeOverride == false,
+                            onClick = { onSelectDarkMode(false) },
+                            label = { Text("Umaga", style = MaterialTheme.typography.labelSmall) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        FilterChip(
+                            selected = darkModeOverride == true,
+                            onClick = { onSelectDarkMode(true) },
+                            label = { Text("Gabi", style = MaterialTheme.typography.labelSmall) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -874,6 +927,18 @@ private fun AudioSettingsDialog(
                         checked = sfxEnabled,
                         onCheckedChange = onToggleSfx,
                         modifier = Modifier.testTag("switch_sfx")
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Tip: I-tap ang kahit anong stat bar (Health, Saya, Talino, Porma, Pamilya) sa ibaba para makita kung paano ito palakasin!",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(10.dp)
                     )
                 }
             }

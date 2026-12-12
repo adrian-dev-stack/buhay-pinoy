@@ -24,6 +24,8 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -37,6 +39,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -50,6 +53,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -59,6 +64,7 @@ import androidx.compose.ui.unit.sp
 import com.example.model.ElectricTier
 import com.example.model.HousingTier
 import com.example.model.PadalaTier
+import com.example.model.PinoyDiet
 import com.example.model.RealEstateType
 import com.example.model.SavedLife
 import com.example.model.ValidIdType
@@ -97,7 +103,10 @@ fun BillsBankTab(
     onDepositDigitalBank: (Long) -> Unit,
     onWithdrawDigitalBank: (Long) -> Unit,
     onBuyProperty: (RealEstateType) -> Unit,
-    onSellProperty: (String) -> Unit
+    onSellProperty: (String) -> Unit,
+    onSelectDiet: (PinoyDiet) -> Unit = {},
+    onTakeSalaryLoan: (Long) -> Unit = {},
+    onRepaySalaryLoan: () -> Unit = {}
 ) {
     val bills = life.monthlyBills()
     val payroll = life.mandatoryPayrollDeductions()
@@ -110,6 +119,108 @@ fun BillsBankTab(
         contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // Philippine Financial Health Dashboard (Credit Score, Emergency Fund, CPI Inflation & COL)
+        if (life.age >= 18L) {
+            item {
+                val creditColor = when {
+                    extra.creditScore >= 720 -> PinoyGreen
+                    extra.creditScore >= 620 -> FiestaRoyalBlue
+                    extra.creditScore >= 520 -> PinoyAmber
+                    else -> PinoyRed
+                }
+                val efMonths = life.emergencyFundMonths()
+                val colPct = (life.regionalColMultiplier() * 100).toInt()
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, creditColor.copy(alpha = 0.4f))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Filled.Shield, contentDescription = "Credit Score", tint = creditColor)
+                                Spacer(Modifier.width(8.dp))
+                                Column {
+                                    Text("PH Financial Health (${extra.calendarYear})", style = MaterialTheme.typography.titleMedium)
+                                    Text(
+                                        text = "${life.socioEconomicClass().label} • CPI Inflation ${extra.inflationPercent}%",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            Surface(
+                                color = creditColor.copy(alpha = 0.14f),
+                                shape = RoundedCornerShape(50)
+                            ) {
+                                Text(
+                                    text = "${extra.creditScore} • ${life.creditScoreLabel()}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = creditColor,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+
+                        LinearProgressIndicator(
+                            progress = { ((extra.creditScore - 300).coerceIn(0, 550) / 550f) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(7.dp)
+                                .clip(RoundedCornerShape(50)),
+                            color = creditColor,
+                            trackColor = creditColor.copy(alpha = 0.16f),
+                            strokeCap = StrokeCap.Round
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Column(modifier = Modifier.padding(10.dp)) {
+                                    Text("Emergency Fund", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(
+                                        text = String.format(java.util.Locale.US, "%.1f mos", efMonths),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (efMonths >= 6.0) PinoyGreen else if (efMonths >= 2.0) PinoyAmber else PinoyRed
+                                    )
+                                }
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Column(modifier = Modifier.padding(10.dp)) {
+                                    Text("Cost of Living", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(
+                                        text = "${life.hometown.take(12)} ($colPct%)",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (colPct > 100) PinoyAmber else TropicalTeal
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         // Monthly Bayarin & Mandatory Payroll Deductions Ledger
         item {
             Card(
@@ -188,8 +299,14 @@ fun BillsBankTab(
                             LedgerLine("Gas & Maintenance (${extra.vehicle.label})", bills.vehicleMonthlyPesos)
                         }
                         LedgerLine("Padala sa Pamilya", bills.padalaPesos)
+                        if (bills.bankLoanMonthlyPesos > 0L) {
+                            LedgerLine("SSS / Bank Salary Loan (10% APR)", bills.bankLoanMonthlyPesos)
+                        }
                         if (bills.loan56MonthlyPesos > 0L) {
-                            LedgerLine("5-6 Hulog Buwan-buwan", bills.loan56MonthlyPesos, highlightRed = true)
+                            LedgerLine("5-6 Hulog Buwan-buwan (20%)", bills.loan56MonthlyPesos, highlightRed = true)
+                        }
+                        if (life.estimated13thMonthPay() > 0L) {
+                            LedgerLine("Est. 13th Month Pay (Dec PD 851)", life.estimated13thMonthPay())
                         }
                         HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                         Row(
@@ -752,6 +869,102 @@ fun BillsBankTab(
                     )
                 }
             )
+        }
+
+        item {
+            TierSelectorCard(
+                title = "Pagkain & Diet Plan (Apektado ang Health!)",
+                icon = Icons.Filled.Restaurant,
+                options = PinoyDiet.entries.map {
+                    TierOptionUi(
+                        key = it.name,
+                        label = it.label,
+                        price = "${formatPesos(it.monthlyPesos)}/mo",
+                        subtitle = it.description,
+                        selected = extra.diet == it,
+                        onClick = { onSelectDiet(it) }
+                    )
+                }
+            )
+        }
+
+        // Legitimate SSS / Pag-IBIG / Bank Salary Loan (10% APR vs 5-6's 20%)
+        if (life.age >= 18L) {
+            item {
+                val hasGovId = ValidIdType.SSS in extra.ownedIds || ValidIdType.PAGIBIG in extra.ownedIds
+                val eligible = hasGovId && extra.creditScore >= 620 && !extra.isInJail
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, FiestaRoyalBlue.copy(alpha = 0.4f))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Filled.AccountBalance, contentDescription = "Salary Loan", tint = FiestaRoyalBlue)
+                                Spacer(Modifier.width(8.dp))
+                                Text("SSS / Bank Salary Loan (10% APR)", style = MaterialTheme.typography.titleMedium)
+                            }
+                            if (extra.bankLoanPesos > 0L) {
+                                Text(
+                                    text = formatPesos(extra.bankLoanPesos),
+                                    style = PesoMonoStyle.copy(fontSize = 14.sp),
+                                    color = PinoyAmber
+                                )
+                            }
+                        }
+                        Text(
+                            text = if (eligible) {
+                                "Mas mababang interes (10%) kaysa 5-6 (20%)! Pinalalakas din ang Credit Score kapag nabayaran nang buo."
+                            } else {
+                                "Kailangan ng SSS o Pag-IBIG ID at Credit Score 620+ (kasalukuyan: ${extra.creditScore})."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = { onTakeSalaryLoan(30_000L) },
+                                enabled = eligible,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Loan ₱30k")
+                            }
+                            OutlinedButton(
+                                onClick = { onTakeSalaryLoan(100_000L) },
+                                enabled = eligible,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Loan ₱100k")
+                            }
+                            if (extra.bankLoanPesos > 0L) {
+                                Button(
+                                    onClick = onRepaySalaryLoan,
+                                    enabled = life.cashPesos > 0L,
+                                    colors = ButtonDefaults.buttonColors(containerColor = PinoyGreen),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text("Bayaran")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         item {

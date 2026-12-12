@@ -12,6 +12,8 @@ import com.example.model.JournalEntry
 import com.example.model.LifeEvent
 import com.example.model.LifeLegacy
 import com.example.model.PadalaTier
+import com.example.model.PinoyDiet
+import com.example.model.PinoyIllness
 import com.example.model.PinoyMilestone
 import com.example.model.SavedLife
 import com.example.model.SchoolClubType
@@ -201,7 +203,13 @@ object PinoyLifeEngine {
         var parentsAlive = life.parentsAlive
         // Snapshot the player's choices from the past year BEFORE resetting cooldowns!
         val prevActions = life.extraState().yearlyActions
-        var extra = life.extraState().copy(yearlyActions = emptyMap())
+        val nextYearNum = (life.extraState().calendarYear + 1).coerceAtMost(2200)
+        val nextInflation = (life.extraState().inflationTenthsPct + Random.nextInt(-6, 7)).coerceIn(22, 62)
+        var extra = life.extraState().copy(
+            yearlyActions = emptyMap(),
+            calendarYear = nextYearNum,
+            inflationTenthsPct = nextInflation
+        )
 
         // 0. Jail sentence countdown
         if (extra.isInJail) {
@@ -229,15 +237,38 @@ object PinoyLifeEngine {
             }
         }
 
-        // 1. Annual Income, Mandatory Payroll Deductions, Investments & Bills Settlement (Age 18+)
+        // Senior Citizen OSCA Milestone at Age 60
+        if (newAge == 60L) {
+            happiness += 5
+            logs.add(
+                JournalEntry(
+                    newAge.toInt(),
+                    EventCategory.CULTURE,
+                    "SENIOR CITIZEN KA NA (OSCA ID Unlocked)! May 20% Senior Discount ka na sa pagkain, tubig, doktor, at kwalipikado sa SSS Pension!"
+                ).encode()
+            )
+        }
+
+        // 1. Annual Income, 13th Month Pay (PD 851), Mandatory Payroll Deductions, Investments & Bills Settlement (Age 18+)
         if (newAge >= 18L) {
             val baseAnnualIncome = life.totalMonthlyIncome() * 12L
-            val thirteenthMonth = if (!extra.isInJail && monthlySalary > 0L && careerId != "FULLTIME_NEGOSYO") monthlySalary else 0L
+            val thirteenthMonth = life.estimated13thMonthPay()
             val totalAnnualIncome = baseAnnualIncome + thirteenthMonth
 
             val bills = life.monthlyBills()
             val annualBills = bills.totalPesos * 12L
             val payroll = life.mandatoryPayrollDeductions()
+
+            if (thirteenthMonth > 0L) {
+                val taxNote = if (thirteenthMonth <= 90_000L) "tax-exempt sa TRAIN Law!" else "tax-exempt hanggang ₱90k!"
+                logs.add(
+                    JournalEntry(
+                        newAge.toInt(),
+                        EventCategory.WORK,
+                        "13th Month Pay (PD 851) credited: +${formatPesos(thirteenthMonth)} ($taxNote)"
+                    ).encode()
+                )
+            }
 
             // Auto-enroll formal PH employees in SSS, PhilHealth & Pag-IBIG
             if (life.isFormalPhilippineEmployee()) {
@@ -247,15 +278,17 @@ object PinoyLifeEngine {
                 }
             }
 
-            // Pag-IBIG MP2 (7% tax-free) & Digital Bank (4.5%) annual growth
+            // Pag-IBIG MP2 (Realistic 6.5% - 7.5% annual tax-free dividend) & Digital Bank (4.5%)
             if (extra.mp2BalancePesos > 0L) {
-                val dividend = (extra.mp2BalancePesos * 0.07).toLong().coerceAtLeast(1L)
+                val mp2RateTenths = Random.nextInt(65, 76)
+                val mp2Rate = mp2RateTenths / 1000.0
+                val dividend = (extra.mp2BalancePesos * mp2Rate).toLong().coerceAtLeast(1L)
                 extra = extra.copy(mp2BalancePesos = extra.mp2BalancePesos + dividend)
                 logs.add(
                     JournalEntry(
                         newAge.toInt(),
                         EventCategory.BILLS,
-                        "Pag-IBIG MP2 Dividend (7% tax-free): +${formatPesos(dividend)}! Total MP2: ${formatPesos(extra.mp2BalancePesos)}."
+                        "Pag-IBIG MP2 Dividend (${mp2RateTenths / 10.0}% tax-free): +${formatPesos(dividend)}! Total MP2: ${formatPesos(extra.mp2BalancePesos)}."
                     ).encode()
                 )
             }
@@ -279,9 +312,29 @@ object PinoyLifeEngine {
                     JournalEntry(
                         newAge.toInt(),
                         EventCategory.BILLS,
-                        "Taunang budget: Kita ${formatPesos(totalAnnualIncome)} vs Bayarin ${formatPesos(annualBills + tuition)}$dedSummary = Net $netLabel."
+                        "Taunang budget ($nextYearNum, CPI ${extra.inflationPercent}%): Kita ${formatPesos(totalAnnualIncome)} vs Bayarin ${formatPesos(annualBills + tuition)}$dedSummary = Net $netLabel."
                     ).encode()
                 )
+            }
+
+            // Legitimate SSS/Pag-IBIG/Bank Salary Loan (10% APR) settlement
+            if (extra.bankLoanPesos > 0L) {
+                val paidBank = (bills.bankLoanMonthlyPesos * 12L).coerceAtMost(extra.bankLoanPesos)
+                var remainingBank = (extra.bankLoanPesos - paidBank).coerceAtLeast(0L)
+                if (remainingBank > 0L) {
+                    remainingBank += (remainingBank * 0.10).toLong()
+                    extra = extra.copy(bankLoanPesos = remainingBank)
+                } else {
+                    extra = extra.copy(bankLoanPesos = 0L, creditScore = (extra.creditScore + 28).coerceIn(300, 850))
+                    happiness += 5
+                    logs.add(
+                        JournalEntry(
+                            newAge.toInt(),
+                            EventCategory.BILLS,
+                            "Fully paid na ang SSS/Bank Salary Loan mo! Tumaas ang Philippine Credit Score mo (+28)!"
+                        ).encode()
+                    )
+                }
             }
 
             // 5-6 debt repayment or compounding interest
@@ -309,6 +362,16 @@ object PinoyLifeEngine {
                     )
                 }
             }
+
+            // Dynamic Philippine Credit Score adjustment
+            var csDelta = 0
+            if (unpaidBills == 0L && !powerCut && debt56 == 0L) csDelta += 10
+            if (extra.ownedIds.size >= 3) csDelta += 4
+            if (extra.mp2BalancePesos + extra.digitalBankPesos >= 50_000L) csDelta += 4
+            if (unpaidBills > 0L || powerCut) csDelta -= 30
+            if (debt56 > 0L) csDelta -= 18
+            if (extra.hasCriminalRecord) csDelta -= 12
+            extra = extra.copy(creditScore = (extra.creditScore + csDelta).coerceIn(300, 850))
 
             // Overdue bills / Meralco disconnection check
             if (cash < 0L) {
@@ -598,6 +661,82 @@ object PinoyLifeEngine {
                 val ageLooksDrift = if (newAge >= 40L) Random.nextInt(1, 4) else 0
                 val vehicleBoost = if (!extra.isInJail && extra.vehicle.looksPerYear > 0) 1 else 0
                 looks = looks - looksDrift - ageLooksDrift + vehicleBoost + (if (didGym) 2 else 0)
+
+                // E2. Filipino Diet & Nutrition Effect
+                health += extra.diet.healthPerYear
+                happiness += extra.diet.happinessPerYear
+                looks += extra.diet.looksPerYear
+                if (extra.diet == PinoyDiet.TIPID_CANTON) {
+                    lifestyleNotes.add("puro instant/tipid diet")
+                } else if (extra.diet == PinoyDiet.SOSYAL_GRABFOOD) {
+                    lifestyleNotes.add("maalat/matamis na food delivery")
+                }
+
+                // E3. Active Philippine Illness Drain OR New Diagnosis Risk
+                if (extra.hasActiveIllness) {
+                    health -= extra.activeIllness.healthDrainPerYear
+                    happiness -= extra.activeIllness.happinessDrainPerYear
+                    lifestyleNotes.add("may ${extra.activeIllness.label}")
+                    logs.add(
+                        JournalEntry(
+                            newAge.toInt(),
+                            EventCategory.LIFE,
+                            "May ${extra.activeIllness.label} ka pa rin (-${extra.activeIllness.healthDrainPerYear} Health, -${extra.activeIllness.happinessDrainPerYear} Saya). Magpatingin sa Doktor!"
+                        ).encode()
+                    )
+                } else if (!extra.isInJail) {
+                    val illnessRoll = Random.nextInt(100)
+                    val newlySick: PinoyIllness? = when {
+                        health < 55 && illnessRoll < 22 -> if (Random.nextBoolean()) PinoyIllness.DENGUE else PinoyIllness.TRANGKASO
+                        (newAge >= 42L || extra.diet == PinoyDiet.SOSYAL_GRABFOOD || extra.diet == PinoyDiet.TIPID_CANTON) && !didGym && illnessRoll < 14 ->
+                            if (Random.nextBoolean()) PinoyIllness.HYPERTENSION else PinoyIllness.DIABETES
+                        (activeIncomeStreams >= 3 || (isWealthy && !didBonding && !didTravel)) && illnessRoll < 15 ->
+                            PinoyIllness.BURNOUT_ANXIETY
+                        extra.vehicle == com.example.model.VehicleTier.COMMUTE && life.hometown in setOf("Metro Manila", "Quezon City", "Makati / BGC") && illnessRoll < 9 ->
+                            PinoyIllness.ASTHMA
+                        else -> null
+                    }
+                    if (newlySick != null) {
+                        extra = extra.copy(activeIllness = newlySick)
+                        health -= 5
+                        happiness -= 5
+                        lifestyleNotes.add("dinapuan ng ${newlySick.label}")
+                        logs.add(
+                            JournalEntry(
+                                newAge.toInt(),
+                                EventCategory.LIFE,
+                                "SAKIT ALERT: Na-diagnose ka ng ${newlySick.label}! ${newlySick.description}"
+                            ).encode()
+                        )
+                    }
+                }
+
+                // E4. Realistic PH Weather (Typhoon Habagat / El Niño Heatwave)
+                if (!extra.isInJail && Random.nextInt(100) < 16) {
+                    if (Random.nextBoolean()) {
+                        val damage = if (life.housing() == HousingTier.BEDSPACE || life.housing() == HousingTier.PARENTS_HOUSE) 2_000L else 6_500L
+                        cash = (cash - damage).coerceAtLeast(0L)
+                        happiness -= 3
+                        logs.add(
+                            JournalEntry(
+                                newAge.toInt(),
+                                EventCategory.CULTURE,
+                                "Malakas na Super Typhoon / Habagat sa ${life.hometown}! Emergency groceries at repair: -${formatPesos(damage)}."
+                            ).encode()
+                        )
+                    } else {
+                        val extraElectric = if (life.electric() == ElectricTier.FULL_AIRCON) 3_500L else 1_200L
+                        cash = (cash - extraElectric).coerceAtLeast(0L)
+                        health -= 2
+                        logs.add(
+                            JournalEntry(
+                                newAge.toInt(),
+                                EventCategory.CULTURE,
+                                "Matinding El Niño heat index (43°C) sa Pilipinas! Dagdag bayad sa kuryente at tubig: -${formatPesos(extraElectric)}."
+                            ).encode()
+                        )
+                    }
+                }
 
                 // F. Cross-Stat Interconnection (Every stat affects the others realistically!)
                 if (health < 55) {
@@ -1558,28 +1697,56 @@ object PinoyLifeEngine {
         if (extra.remainingUses("doc", 2) <= 0) {
             return ActionOutcome(life, StatDeltaFeedback("2x check-up/treatment na ngayong taon — magpahinga muna at mag-+1 Taon!", false))
         }
-        if (life.health >= 100L && option != DoctorOption.ALBULARYO) {
-            return ActionOutcome(life, StatDeltaFeedback("Malakas ka na (100/100 Health)! Hindi mo pa kailangan magpa-doktor.", true))
+        if (life.health >= 100L && !extra.hasActiveIllness && option != DoctorOption.ALBULARYO) {
+            return ActionOutcome(life, StatDeltaFeedback("Malakas ka na (100/100 Health) at walang sakit!", true))
         }
         val hasPhilHealth = ValidIdType.PHILHEALTH in extra.ownedIds
-        val discountedCost = if (hasPhilHealth && (option == DoctorOption.PRIVATE_CLINIC || option == DoctorOption.PRIVATE_HOSPITAL)) {
-            (option.costPesos * 0.60).toLong()
-        } else {
-            option.costPesos
+        val hasHmo = life.hasCompanyHmo()
+        val hasSenior = life.hasSeniorOsca()
+        var discountFactor = 1.0
+        val discountTags = mutableListOf<String>()
+        if (option == DoctorOption.PRIVATE_CLINIC || option == DoctorOption.PRIVATE_HOSPITAL) {
+            if (hasPhilHealth) {
+                discountFactor *= 0.60
+                discountTags.add("PhilHealth 40%")
+            }
+            if (hasHmo) {
+                discountFactor *= 0.65
+                discountTags.add("HMO 35%")
+            }
+            if (hasSenior) {
+                discountFactor *= 0.80
+                discountTags.add("Senior 20%")
+            }
         }
+        val discountedCost = (option.costPesos * discountFactor).toLong()
         if (life.cashPesos < discountedCost) {
             return ActionOutcome(life, StatDeltaFeedback("Kailangan ng ${formatPesos(discountedCost)} para sa ${option.label}.", false))
         }
 
         val newCash = life.cashPesos - discountedCost
-        val phNote = if (discountedCost < option.costPesos) " (with 40% PhilHealth discount!)" else ""
+        val phNote = if (discountTags.isNotEmpty()) " (${discountTags.joinToString(" + ")} off!)" else ""
+        val cureChance = when (option) {
+            DoctorOption.BARANGAY_HEALTH_CENTER -> 55
+            DoctorOption.PRIVATE_CLINIC -> 82
+            DoctorOption.PRIVATE_HOSPITAL -> 96
+            DoctorOption.ALBULARYO -> 25
+        }
+        val curedIllness = extra.hasActiveIllness && Random.nextInt(100) < cureChance
+        val curedName = extra.activeIllness.label
+        val cureNote = when {
+            curedIllness -> " Gumaling na ang $curedName mo!!"
+            extra.hasActiveIllness -> " Hindi pa lubusang gumaling ang $curedName — kailangan ng mas malakas na gamutan."
+            else -> ""
+        }
+
         val (healthDelta, happyDelta, logText, positive) = when (option) {
             DoctorOption.BARANGAY_HEALTH_CENTER -> {
                 val gain = Random.nextInt(8, 15)
                 Quad(
                     gain,
-                    2,
-                    "Nagpa-checkup ka nang libre sa Barangay Health Center at binigyan ng gamot (+$gain Health).",
+                    if (curedIllness) 6 else 2,
+                    "Nagpa-checkup ka nang libre sa Barangay Health Center at binigyan ng gamot (+$gain Health).$cureNote",
                     true
                 )
             }
@@ -1587,8 +1754,8 @@ object PinoyLifeEngine {
                 val gain = Random.nextInt(20, 29)
                 Quad(
                     gain,
-                    5,
-                    "Nagpatingin ka sa doktor sa Private Clinic (${formatPesos(discountedCost)}$phNote) at uminom ng tamang reseta (+$gain Health).",
+                    if (curedIllness) 10 else 5,
+                    "Nagpatingin ka sa doktor sa Private Clinic (${formatPesos(discountedCost)}$phNote) at uminom ng tamang reseta (+$gain Health).$cureNote",
                     true
                 )
             }
@@ -1596,8 +1763,8 @@ object PinoyLifeEngine {
                 val gain = Random.nextInt(38, 51)
                 Quad(
                     gain,
-                    8,
-                    "Executive check-up at full treatment sa Private Hospital (${formatPesos(discountedCost)}$phNote)! Gumaling ka agad (+$gain Health)!",
+                    if (curedIllness) 14 else 8,
+                    "Executive check-up at full treatment sa Private Hospital (${formatPesos(discountedCost)}$phNote)! (+$gain Health)!$cureNote",
                     true
                 )
             }
@@ -1608,7 +1775,7 @@ object PinoyLifeEngine {
                     Quad(
                         gain,
                         5,
-                        "Nagpahilot at nagpatawas ka sa albularyo — gumaan ang pakiramdam mo (+$gain Health)!",
+                        "Nagpahilot at nagpatawas ka sa albularyo — gumaan ang pakiramdam mo (+$gain Health)!$cureNote",
                         true
                     )
                 } else {
@@ -1622,17 +1789,181 @@ object PinoyLifeEngine {
             }
         }
 
+        val nextExtra = extra.withActionUsed("doc").let {
+            if (curedIllness) it.copy(activeIllness = PinoyIllness.NONE) else it
+        }
         val newHealth = (life.health + healthDelta).coerceIn(1L, 100L)
         val log = JournalEntry(life.age.toInt(), EventCategory.LIFE, logText).encode()
         val costPart = if (discountedCost > 0L) " • -${formatPesos(discountedCost)}" else " • Libre"
+        val cureBanner = if (curedIllness) " • Gumaling sa $curedName!" else ""
         return ActionOutcome(
             life.copy(
                 cashPesos = newCash,
                 health = newHealth,
                 happiness = (life.happiness + happyDelta).coerceIn(0L, 100L),
-                journalEntries = life.withExtraState(extra.withActionUsed("doc"), log)
+                journalEntries = life.withExtraState(nextExtra, log)
             ),
-            StatDeltaFeedback("${signed(healthDelta)} Health$costPart", positive)
+            StatDeltaFeedback("${signed(healthDelta)} Health$cureBanner$costPart", positive)
+        )
+    }
+
+    fun selectDiet(life: SavedLife, diet: PinoyDiet): ActionOutcome {
+        val extra = life.extraState()
+        if (extra.diet == diet) return ActionOutcome(life, StatDeltaFeedback("Iyan na ang diet mo ngayon.", true))
+        val log = JournalEntry(
+            life.age.toInt(),
+            EventCategory.BILLS,
+            "Nagpalit ka ng diet plan: ${diet.label} (${formatPesos(diet.monthlyPesos)}/mo)."
+        ).encode()
+        return ActionOutcome(
+            life.copy(journalEntries = life.withExtraState(extra.copy(diet = diet), log)),
+            StatDeltaFeedback("Diet: ${diet.label}", true)
+        )
+    }
+
+    fun takeSalaryLoan(life: SavedLife, amountPesos: Long): ActionOutcome {
+        val extra = life.extraState()
+        if (extra.isInJail) return ActionOutcome(life, StatDeltaFeedback("Hindi makakapag-loan habang nakakulong.", false))
+        if (life.age < 18L) return ActionOutcome(life, StatDeltaFeedback("Edad 18+ lang pwede mag-apply ng SSS/Bank Loan.", false))
+        val hasGovId = ValidIdType.SSS in extra.ownedIds || ValidIdType.PAGIBIG in extra.ownedIds
+        if (!hasGovId) {
+            return ActionOutcome(life, StatDeltaFeedback("Kailangan ng SSS o Pag-IBIG ID bago mag-Salary Loan!", false))
+        }
+        if (extra.creditScore < 620) {
+            return ActionOutcome(life, StatDeltaFeedback("Credit Score mo (${extra.creditScore}) ay mababa pa (need 620+).", false))
+        }
+        val cleanAmt = amountPesos.coerceIn(10_000L, 250_000L)
+        val newLoan = (extra.bankLoanPesos + cleanAmt).coerceAtMost(500_000L)
+        val log = JournalEntry(
+            life.age.toInt(),
+            EventCategory.BILLS,
+            "Approved ang SSS/Bank Salary Loan mo: +${formatPesos(cleanAmt)} (10% APR — hamak na mas mababa kaysa 5-6!)."
+        ).encode()
+        return ActionOutcome(
+            life.copy(
+                cashPesos = (life.cashPesos + cleanAmt).coerceAtMost(999_999_999L),
+                journalEntries = life.withExtraState(extra.copy(bankLoanPesos = newLoan), log)
+            ),
+            StatDeltaFeedback("Salary Loan Approved! +${formatPesos(cleanAmt)}", true)
+        )
+    }
+
+    fun repaySalaryLoan(life: SavedLife): ActionOutcome {
+        val extra = life.extraState()
+        if (extra.bankLoanPesos <= 0L) return ActionOutcome(life, StatDeltaFeedback("Wala kang Salary Loan na babayaran.", true))
+        val payment = life.cashPesos.coerceAtMost(extra.bankLoanPesos)
+        if (payment <= 0L) return ActionOutcome(life, StatDeltaFeedback("Wala kang sapat na cash pambayad ng loan.", false))
+        val rem = (extra.bankLoanPesos - payment).coerceAtLeast(0L)
+        val csGain = if (rem == 0L) 22 else 8
+        val log = JournalEntry(
+            life.age.toInt(),
+            EventCategory.BILLS,
+            "Nagbayad ka ng ${formatPesos(payment)} sa SSS/Bank Loan (natitira: ${formatPesos(rem)}). Credit Score +$csGain!"
+        ).encode()
+        return ActionOutcome(
+            life.copy(
+                cashPesos = life.cashPesos - payment,
+                happiness = (life.happiness + if (rem == 0L) 6 else 2).coerceIn(0L, 100L),
+                journalEntries = life.withExtraState(
+                    extra.copy(bankLoanPesos = rem, creditScore = (extra.creditScore + csGain).coerceIn(300, 850)),
+                    log
+                )
+            ),
+            StatDeltaFeedback(if (rem == 0L) "Paid off SSS/Bank Loan! (+$csGain Credit)" else "Nabawasan ang Loan ng ${formatPesos(payment)}", true)
+        )
+    }
+
+    fun resignCurrentJob(life: SavedLife): ActionOutcome {
+        if (life.monthlySalaryPesos <= 0L) {
+            return ActionOutcome(life, StatDeltaFeedback("Wala kang aktibong trabaho na pagre-resign-an.", false))
+        }
+        val oldTitle = life.careerTitle
+        val extra = life.extraState()
+        val curedBurnout = extra.activeIllness == PinoyIllness.BURNOUT_ANXIETY
+        val nextExtra = if (curedBurnout) extra.copy(activeIllness = PinoyIllness.NONE) else extra
+        val log = JournalEntry(
+            life.age.toInt(),
+            EventCategory.WORK,
+            "Nag-file ka ng resignation bilang $oldTitle para magpahinga o maghanap ng mas magandang opportunity!" +
+                if (curedBurnout) " Nawala ang burnout mo!" else ""
+        ).encode()
+        return ActionOutcome(
+            life.copy(
+                careerId = "UNEMPLOYED",
+                careerTitle = "Nagpapahinga / Job Hunting",
+                monthlySalaryPesos = 0L,
+                careerYears = 0L,
+                workingAbroad = false,
+                happiness = (life.happiness + 7).coerceIn(0L, 100L),
+                health = (life.health + 4).coerceIn(0L, 100L),
+                journalEntries = life.withExtraState(nextExtra, log)
+            ),
+            StatDeltaFeedback("Nag-resign sa $oldTitle • +7 Saya • +4 Health", true)
+        )
+    }
+
+    fun doFreelanceRaket(life: SavedLife): ActionOutcome {
+        val extra = life.extraState()
+        if (extra.isInJail) return ActionOutcome(life, StatDeltaFeedback("Nakakulong ka ngayon.", false))
+        if (life.age < 15L) return ActionOutcome(life, StatDeltaFeedback("Edad 15+ pwede mag-freelance raket!", false))
+        if (extra.remainingUses("raket", 2) <= 0) {
+            return ActionOutcome(life, StatDeltaFeedback("Puno na ang raket schedule mo (2/2/yr) — mag-+1 Taon muna!", false))
+        }
+        val wifiBonus = when (life.wifi()) {
+            WifiTier.FIBER_PLAN -> 1.35
+            WifiTier.PREPAID_DATA -> 1.0
+            WifiTier.NONE -> 0.65
+        }
+        val basePay = (1_800L + life.smarts * 75L) * wifiBonus
+        val pay = (basePay * Random.nextDouble(0.85, 1.35)).toLong().coerceIn(1_200L, 28_000L)
+        val gigs = listOf("graphic design", "video editing", "math tutoring", "data encoding", "event hosting", "social media captions")
+        val gig = gigs.random()
+        val log = JournalEntry(
+            life.age.toInt(),
+            EventCategory.HUSTLE,
+            "Sumideline ka sa $gig raket! Kumita ng +${formatPesos(pay)} (+2 Talino, -3 Health sa puyat)."
+        ).encode()
+        return ActionOutcome(
+            life.copy(
+                cashPesos = (life.cashPesos + pay).coerceAtMost(999_999_999L),
+                smarts = (life.smarts + 2).coerceIn(0L, 100L),
+                health = (life.health - 3).coerceIn(0L, 100L),
+                happiness = (life.happiness + 3).coerceIn(0L, 100L),
+                journalEntries = life.withExtraState(extra.withActionUsed("raket"), log)
+            ),
+            StatDeltaFeedback("Raket Paid! +${formatPesos(pay)} • +2 Talino", true)
+        )
+    }
+
+    fun doBayanihanOrSimba(life: SavedLife): ActionOutcome {
+        val extra = life.extraState()
+        if (extra.isInJail) return ActionOutcome(life, StatDeltaFeedback("Nakakulong ka ngayon.", false))
+        if (extra.remainingUses("simba", 2) <= 0) {
+            return ActionOutcome(life, StatDeltaFeedback("Nagawa mo na ang Simba/Bayanihan (2/2/yr) — balik next year!", false))
+        }
+        val curedBurnout = extra.activeIllness == PinoyIllness.BURNOUT_ANXIETY && Random.nextInt(100) < 40
+        val nextExtra = extra.withActionUsed("simba").copy(
+            barangayBlotterCount = (extra.barangayBlotterCount - 1).coerceAtLeast(0),
+            activeIllness = if (curedBurnout) PinoyIllness.NONE else extra.activeIllness
+        )
+        val activities = listOf(
+            "Nagsimba ka kasama ang pamilya at nag-almusal ng pandesal pagkatapos — gumaan ang dibdib mo!",
+            "Sumali ka sa barangay cleanup drive at feeding program — purong bayanihan spirit!",
+            "Nag-meditate at nagpasalamat ka sa tahimik na kapilya — nabawasan ang stress sa buhay!"
+        )
+        val log = JournalEntry(
+            life.age.toInt(),
+            EventCategory.CULTURE,
+            activities.random() + if (curedBurnout) " Nawala ang burnout mo!" else ""
+        ).encode()
+        return ActionOutcome(
+            life.copy(
+                happiness = (life.happiness + 9).coerceIn(0L, 100L),
+                familyTies = (life.familyTies + 5).coerceIn(0L, 100L),
+                health = (life.health + 3).coerceIn(0L, 100L),
+                journalEntries = life.withExtraState(nextExtra, log)
+            ),
+            StatDeltaFeedback("Simba & Bayanihan! +9 Saya • +5 Pamilya • +3 Health", true)
         )
     }
 

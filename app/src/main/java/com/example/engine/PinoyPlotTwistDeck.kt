@@ -479,6 +479,71 @@ object PinoyPlotTwistDeck {
                     EventChoice("t30b", "Magbigay ng job tips pero hindi personal referral", "Mature at may boundaries — patas sa lahat nang walang sama ng loob.", smartsDelta = 5, happinessDelta = 7),
                     EventChoice("t30c", "I-flex ang yaman mo at ipahiya siya sa harap ng batch", "Sandaling ego boost, pero nagmukha kang petty sa mga ka-batch mo.", happinessDelta = -6, looksDelta = -4, familyDelta = -5)
                 )
+            ),
+            // 31
+            LifeEvent(
+                id = "twist_31_transport_strike",
+                title = "Biglaang Transport Strike sa Buong Lungsod!",
+                category = EventCategory.AI_TWIST,
+                storyTaglish = "Nag-welga ang mga jeep at UV Express ngayong umaga! Stranded ang libu-libong commuters at triple ang presyo ng motor taxi.",
+                isAiGenerated = true,
+                choices = listOf(
+                    EventChoice("t31a", "Mag-request ng WFH / remote day sa boss", "Pumayag ang boss! Productive ka pa rin sa bahay nang walang pagod sa kalsada!", smartsDelta = 4, happinessDelta = 8, healthDelta = 4),
+                    EventChoice("t31b", "Mag-carpool kasama ang mga katrabaho (-₱350)", "Hati sa gas at masaya ang kwentuhan sa biyahe!", cashDeltaPesos = -350, happinessDelta = 7, familyDelta = 3),
+                    EventChoice("t31c", "Maglakad ng 5 kilometers sa tirik na araw", "Nakarating ka pero hapo at pagod na pagod!", healthDelta = -7, happinessDelta = -6)
+                )
+            ),
+            // 32
+            LifeEvent(
+                id = "twist_32_fiesta_pageant",
+                title = "Imbitado Kang Judge sa Barangay Fiesta Pageant!",
+                category = EventCategory.AI_TWIST,
+                storyTaglish = "Pinili ka ni Kapitan bilang special judge sa Binibining/Ginoong Barangay 2026! May free lechon dinner pero nagpaparinig ang tita ng isang contestant.",
+                isAiGenerated = true,
+                choices = listOf(
+                    EventChoice("t32a", "Mag-judge nang patas base sa talino at talento!", "Pinalakpakan ng buong plaza ang resulta! Tumaas ang respeto ng barangay sa'yo!", smartsDelta = 5, happinessDelta = 11, looksDelta = 4),
+                    EventChoice("t32b", "Mag-sponsor ng ₱3,000 Best in Talent award (-₱3,000)", "Lakas ng palakpakan nang banggitin pangalan mo sa mic! Instant barangay VIP!", cashDeltaPesos = -3_000, looksDelta = 7, happinessDelta = 10, familyDelta = 5),
+                    EventChoice("t32c", "Paboran ang pamangkin ng kapitbahay", "Nag-boo ang audience at nag-trending ka sa barangay FB group!", happinessDelta = -9, looksDelta = -6)
+                )
+            ),
+            // 33
+            LifeEvent(
+                id = "twist_33_pasalubong_list",
+                title = "Mahabang Pasalubong Request List sa GC!",
+                category = EventCategory.AI_TWIST,
+                storyTaglish = "Nalaman ng mga pinsan na galing ka sa biyahe — biglang nag-send ng listahan sa family GC: branded sapatos, pabango, at chocolates!",
+                isAiGenerated = true,
+                choices = listOf(
+                    EventChoice("t33a", "Mag-uwi ng local snacks/chocolates na pasok sa budget (-₱2,800)", "Masaya pa rin silang lahat sa sharing at hindi ka naubusan ng ipon!", cashDeltaPesos = -2_800, familyDelta = 9, happinessDelta = 7),
+                    EventChoice("t33b", "Bilhin lahat ng branded request nila (-₱22,000)", "Tuwang-tuwa sila pero sumakit ang credit card bill mo!", cashDeltaPesos = -22_000, familyDelta = 11, happinessDelta = -4),
+                    EventChoice("t33c", "Biro na lang: 'Keychain at prayers ang uwi ko!'", "Tawanan sa GC — nakatipid ka at walang samaan ng loob!", happinessDelta = 5, smartsDelta = 3)
+                )
+            ),
+            // 34
+            LifeEvent(
+                id = "twist_34_street_interview",
+                title = "Viral TikTok Street Interview: 'Magkano Sahod Mo?'",
+                category = EventCategory.AI_TWIST,
+                storyTaglish = "Naglalakad ka sa BGC/Mall nang may lumapit na sikat na content creator na may mic: 'Excuse me po! Ano pong trabaho niyo at anong tip niyo sa kabataan?'",
+                isAiGenerated = true,
+                choices = listOf(
+                    EventChoice("t34a", "Magbigay ng humble, inspiring Pinoy life advice!", "Nag-1M views ang reel! Maraming na-inspire at nag-alok pa ng collab (+₱8,000)!", cashDeltaPesos = 8_000, looksDelta = 7, happinessDelta = 12, smartsDelta = 4),
+                    EventChoice("t34b", "Mag-smile nang magalang at sabihing 'Pass po, camera shy!'", "Safe ang privacy mo — tahimik at walang bashers online!", happinessDelta = 5, smartsDelta = 3),
+                    EventChoice("t34c", "Mag-flex ng net worth at magyabang sa camera", "Trending ka nga, pero pinutakti ka ng bashers at humihingi ng utang sa DM!", happinessDelta = -8, familyDelta = -5)
+                )
+            ),
+            // 35
+            LifeEvent(
+                id = "twist_35_suki_taho",
+                title = "Si Manong Taho Nagkasakit — Kailangan ng Tulong",
+                category = EventCategory.AI_TWIST,
+                storyTaglish = "Isang linggong hindi dumaan si Manong Taho sa street niyo dahil na-ospital ang anak niya. Nag-aambagan ang mga kapitbahay para makatulong.",
+                isAiGenerated = true,
+                choices = listOf(
+                    EventChoice("t35a", "Mag-ambag ng ₱2,500 at mag-organize ng barangay help", "Gumaling ang anak ni Manong! Binless ka ng buong kalye at may libreng taho ka tuwing umaga!", cashDeltaPesos = -2_500, happinessDelta = 15, familyDelta = 8, healthDelta = 3),
+                    EventChoice("t35b", "Mag-abot ng ₱500 tulong sa sobre", "Malaking tulong na rin ito kay Manong! Gumaan ang loob mo.", cashDeltaPesos = -500, happinessDelta = 8, familyDelta = 4),
+                    EventChoice("t35c", "Huwag muna mag-ambag dahil tight ang budget", "Naintindihan naman ng kapitbahay pero medyo na-guilty ka.", happinessDelta = -4)
+                )
             )
         )
     }
