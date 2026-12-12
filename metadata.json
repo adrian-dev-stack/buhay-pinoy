@@ -1,0 +1,6 @@
+{
+  "name": "Buhay Pinoy",
+  "description": "A Taglish BitLife-style Filipino life simulator featuring monthly bills, education and PRC board exams, Pinoy careers, family ties, hustles, AI surprise life events, and cloud saves.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

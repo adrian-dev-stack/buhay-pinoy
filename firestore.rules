@@ -1,0 +1,161 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isStat(v) {
+      return v is int && v >= 0 && v <= 100;
+    }
+
+    function isValidSavedLife(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.characterName is string && data.characterName.size() >= 1 && data.characterName.size() <= 40 &&
+             data.gender in ['MALE', 'FEMALE', 'NON_BINARY'] &&
+             data.hometown is string && data.hometown.size() >= 1 && data.hometown.size() <= 40 &&
+             data.familyTier in ['ISKOLAR', 'WORKING_CLASS', 'MAY_KAYA'] &&
+             data.age is int && data.age >= 0 && data.age <= 120 &&
+             data.alive is bool &&
+             isStat(data.health) &&
+             isStat(data.happiness) &&
+             isStat(data.smarts) &&
+             isStat(data.looks) &&
+             isStat(data.familyTies) &&
+             data.cashPesos is int && data.cashPesos >= -50000000 && data.cashPesos <= 999999999 &&
+             data.debt56Pesos is int && data.debt56Pesos >= 0 && data.debt56Pesos <= 99999999 &&
+             data.unpaidBillsPesos is int && data.unpaidBillsPesos >= 0 && data.unpaidBillsPesos <= 99999999 &&
+             data.powerCutActive is bool &&
+             data.housingTier in ['PARENTS_HOUSE', 'BEDSPACE', 'APARTMENT', 'CONDO', 'OWN_HOUSE'] &&
+             data.electricTier in ['TIPID_FAN', 'ELECTRIC_FAN', 'AIRCON_NIGHT', 'FULL_AIRCON'] &&
+             data.wifiTier in ['NONE', 'PREPAID_DATA', 'FIBER_PLAN'] &&
+             data.padalaTier in ['NONE', 'MODEST', 'BREADWINNER', 'GENEROUS'] &&
+             data.educationLevel in ['ELEMENTARY', 'HIGH_SCHOOL', 'TESDA', 'COLLEGE', 'GRADUATE'] &&
+             data.schoolType in ['PUBLIC', 'STATE_U', 'PRIVATE'] &&
+             data.degree is string && data.degree.size() <= 50 &&
+             data.prcLicensed is bool &&
+             data.tesdaCertified is bool &&
+             data.careerId is string && data.careerId.size() >= 1 && data.careerId.size() <= 40 &&
+             data.careerTitle is string && data.careerTitle.size() >= 1 && data.careerTitle.size() <= 60 &&
+             data.monthlySalaryPesos is int && data.monthlySalaryPesos >= 0 && data.monthlySalaryPesos <= 10000000 &&
+             data.careerYears is int && data.careerYears >= 0 && data.careerYears <= 90 &&
+             data.workingAbroad is bool &&
+             data.sariSariLevel is int && data.sariSariLevel >= 0 && data.sariSariLevel <= 5 &&
+             data.partnerName is string && data.partnerName.size() <= 40 &&
+             data.childrenCount is int && data.childrenCount >= 0 && data.childrenCount <= 15 &&
+             data.parentsAlive is bool &&
+             data.causeOfDeath is string && data.causeOfDeath.size() <= 120 &&
+             data.journalEntries is list && data.journalEntries.size() <= 120 &&
+             (data.journalEntries.size() == 0 || data.journalEntries[0] is string);
+    }
+
+    function isValidLifeLegacy(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.characterName is string && data.characterName.size() >= 1 && data.characterName.size() <= 40 &&
+             data.hometown is string && data.hometown.size() >= 1 && data.hometown.size() <= 40 &&
+             data.finalAge is int && data.finalAge >= 0 && data.finalAge <= 120 &&
+             data.netWorthPesos is int && data.netWorthPesos >= -50000000 && data.netWorthPesos <= 999999999 &&
+             data.highestCareer is string && data.highestCareer.size() >= 1 && data.highestCareer.size() <= 60 &&
+             data.ribbonTitle is string && data.ribbonTitle.size() >= 1 && data.ribbonTitle.size() <= 60 &&
+             data.ribbonSubtitle is string && data.ribbonSubtitle.size() >= 1 && data.ribbonSubtitle.size() <= 140 &&
+             data.causeOfDeath is string && data.causeOfDeath.size() >= 1 && data.causeOfDeath.size() <= 140 &&
+             data.highlights is list && data.highlights.size() <= 10 &&
+             (data.highlights.size() == 0 || data.highlights[0] is string);
+    }
+
+    match /users/{userId}/lives/{lifeId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(lifeId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(lifeId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'characterName', 'gender', 'hometown', 'familyTier',
+                         'age', 'alive', 'health', 'happiness', 'smarts', 'looks', 'familyTies',
+                         'cashPesos', 'debt56Pesos', 'unpaidBillsPesos', 'powerCutActive',
+                         'housingTier', 'electricTier', 'wifiTier', 'padalaTier',
+                         'educationLevel', 'schoolType', 'degree', 'prcLicensed', 'tesdaCertified',
+                         'careerId', 'careerTitle', 'monthlySalaryPesos', 'careerYears', 'workingAbroad',
+                         'sariSariLevel', 'partnerName', 'childrenCount', 'parentsAlive', 'causeOfDeath',
+                         'journalEntries', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'characterName', 'gender', 'hometown', 'familyTier',
+                         'age', 'alive', 'health', 'happiness', 'smarts', 'looks', 'familyTies',
+                         'cashPesos', 'debt56Pesos', 'unpaidBillsPesos', 'powerCutActive',
+                         'housingTier', 'electricTier', 'wifiTier', 'padalaTier',
+                         'educationLevel', 'schoolType', 'degree', 'prcLicensed', 'tesdaCertified',
+                         'careerId', 'careerTitle', 'monthlySalaryPesos', 'careerYears', 'workingAbroad',
+                         'sariSariLevel', 'partnerName', 'childrenCount', 'parentsAlive', 'causeOfDeath',
+                         'journalEntries', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidSavedLife(incoming(), userId);
+
+      // Terminal State Locking: updates allowed only while existing life is alive
+      allow update: if isOwner(userId) &&
+                       isValidId(lifeId) &&
+                       isValidSavedLife(incoming(), userId) &&
+                       existing().alive == true &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'age', 'alive', 'health', 'happiness', 'smarts', 'looks', 'familyTies',
+                         'cashPesos', 'debt56Pesos', 'unpaidBillsPesos', 'powerCutActive',
+                         'housingTier', 'electricTier', 'wifiTier', 'padalaTier',
+                         'educationLevel', 'schoolType', 'degree', 'prcLicensed', 'tesdaCertified',
+                         'careerId', 'careerTitle', 'monthlySalaryPesos', 'careerYears', 'workingAbroad',
+                         'sariSariLevel', 'partnerName', 'childrenCount', 'parentsAlive', 'causeOfDeath',
+                         'journalEntries', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(lifeId);
+    }
+
+    match /users/{userId}/legacies/{legacyId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(legacyId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(legacyId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'characterName', 'hometown', 'finalAge', 'netWorthPesos',
+                         'highestCareer', 'ribbonTitle', 'ribbonSubtitle', 'causeOfDeath',
+                         'highlights', 'createdAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'characterName', 'hometown', 'finalAge', 'netWorthPesos',
+                         'highestCareer', 'ribbonTitle', 'ribbonSubtitle', 'causeOfDeath',
+                         'highlights', 'createdAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       isValidLifeLegacy(incoming(), userId);
+
+      allow update: if false;
+      allow delete: if isOwner(userId) && isValidId(legacyId);
+    }
+  }
+}

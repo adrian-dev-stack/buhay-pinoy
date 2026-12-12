@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "832753367325",
+    "project_id": "buhay-pinoy",
+    "storage_bucket": "buhay-pinoy.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:832753367325:android:4dbfe2e888e287a43889f4",
+        "android_client_info": {
+          "package_name": "com.aistudio.buhaypinoy.kzvrmn"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDPTZ_hazKHWhwh1ZUjZRjiuxHvNjMULSE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,0 +1,92 @@
+{
+  "entities": {
+    "SavedLife": {
+      "title": "SavedLife",
+      "description": "An active or recently ended Filipino life simulation save slot for a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated owner UID" },
+        "characterName": { "type": "string", "description": "Character display name (1-40 chars)" },
+        "gender": { "type": "string", "enum": ["MALE", "FEMALE", "NON_BINARY"] },
+        "hometown": { "type": "string", "description": "Philippine city or province" },
+        "familyTier": { "type": "string", "enum": ["ISKOLAR", "WORKING_CLASS", "MAY_KAYA"] },
+        "age": { "type": "integer", "description": "Current age in years (0-120)" },
+        "alive": { "type": "boolean", "description": "Whether the character is still alive" },
+        "health": { "type": "integer", "description": "Kalusugan stat (0-100)" },
+        "happiness": { "type": "integer", "description": "Saya stat (0-100)" },
+        "smarts": { "type": "integer", "description": "Talino stat (0-100)" },
+        "looks": { "type": "integer", "description": "Porma stat (0-100)" },
+        "familyTies": { "type": "integer", "description": "Pamilya stat (0-100)" },
+        "cashPesos": { "type": "integer", "description": "Current Philippine Peso cash balance" },
+        "debt56Pesos": { "type": "integer", "description": "Active 5-6 loan balance in pesos" },
+        "unpaidBillsPesos": { "type": "integer", "description": "Overdue utility and rent bills in pesos" },
+        "powerCutActive": { "type": "boolean", "description": "True if electricity is currently disconnected" },
+        "housingTier": { "type": "string", "enum": ["PARENTS_HOUSE", "BEDSPACE", "APARTMENT", "CONDO", "OWN_HOUSE"] },
+        "electricTier": { "type": "string", "enum": ["TIPID_FAN", "ELECTRIC_FAN", "AIRCON_NIGHT", "FULL_AIRCON"] },
+        "wifiTier": { "type": "string", "enum": ["NONE", "PREPAID_DATA", "FIBER_PLAN"] },
+        "padalaTier": { "type": "string", "enum": ["NONE", "MODEST", "BREADWINNER", "GENEROUS"] },
+        "educationLevel": { "type": "string", "enum": ["ELEMENTARY", "HIGH_SCHOOL", "TESDA", "COLLEGE", "GRADUATE"] },
+        "schoolType": { "type": "string", "enum": ["PUBLIC", "STATE_U", "PRIVATE"] },
+        "degree": { "type": "string", "description": "College degree or specialization" },
+        "prcLicensed": { "type": "boolean", "description": "Passed PRC board exam" },
+        "tesdaCertified": { "type": "boolean", "description": "Completed TESDA NC II certification" },
+        "careerId": { "type": "string", "description": "Current career track identifier" },
+        "careerTitle": { "type": "string", "description": "Current job or student title" },
+        "monthlySalaryPesos": { "type": "integer", "description": "Monthly income in pesos" },
+        "careerYears": { "type": "integer", "description": "Years spent in current career" },
+        "workingAbroad": { "type": "boolean", "description": "True if currently deployed as an OFW" },
+        "sariSariLevel": { "type": "integer", "description": "Sari-sari store business tier (0-5)" },
+        "partnerName": { "type": "string", "description": "Spouse or partner name if any" },
+        "childrenCount": { "type": "integer", "description": "Number of children (0-15)" },
+        "parentsAlive": { "type": "boolean", "description": "Whether parents are still living" },
+        "causeOfDeath": { "type": "string", "description": "Summary of death if alive is false" },
+        "journalEntries": { "type": "array", "description": "Capped list of recent life log strings (max 120)" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()" }
+      },
+      "required": [
+        "userId", "characterName", "gender", "hometown", "familyTier", "age", "alive",
+        "health", "happiness", "smarts", "looks", "familyTies",
+        "cashPesos", "debt56Pesos", "unpaidBillsPesos", "powerCutActive",
+        "housingTier", "electricTier", "wifiTier", "padalaTier",
+        "educationLevel", "schoolType", "degree", "prcLicensed", "tesdaCertified",
+        "careerId", "careerTitle", "monthlySalaryPesos", "careerYears", "workingAbroad",
+        "sariSariLevel", "partnerName", "childrenCount", "parentsAlive", "causeOfDeath",
+        "journalEntries", "createdAt", "updatedAt"
+      ]
+    },
+    "LifeLegacy": {
+      "title": "LifeLegacy",
+      "description": "An archived summary of a completed Filipino life displayed in the Graveyard/Legacy hall.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated owner UID" },
+        "characterName": { "type": "string", "description": "Character display name (1-40 chars)" },
+        "hometown": { "type": "string", "description": "Philippine hometown" },
+        "finalAge": { "type": "integer", "description": "Age at end of life (0-120)" },
+        "netWorthPesos": { "type": "integer", "description": "Final net worth in pesos" },
+        "highestCareer": { "type": "string", "description": "Notable career title" },
+        "ribbonTitle": { "type": "string", "description": "Pinoy Life Ribbon earned" },
+        "ribbonSubtitle": { "type": "string", "description": "Short Taglish ribbon description" },
+        "causeOfDeath": { "type": "string", "description": "Cause of death summary" },
+        "highlights": { "type": "array", "description": "Up to 10 key life milestones" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()" }
+      },
+      "required": [
+        "userId", "characterName", "hometown", "finalAge", "netWorthPesos",
+        "highestCareer", "ribbonTitle", "ribbonSubtitle", "causeOfDeath",
+        "highlights", "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/lives/{lifeId}": {
+      "schema": { "$ref": "#/entities/SavedLife" },
+      "description": "Per-user cloud save slots for Buhay Pinoy characters."
+    },
+    "/users/{userId}/legacies/{legacyId}": {
+      "schema": { "$ref": "#/entities/LifeLegacy" },
+      "description": "Per-user archived graveyard and ribbon records for completed lives."
+    }
+  }
+}

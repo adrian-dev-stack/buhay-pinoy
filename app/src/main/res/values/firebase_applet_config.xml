@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<resources>
+    <string name="firestore_database_id" translatable="false">ai-studio-android-buhaypin-347ee01e-c46a-4157-9fe1-152503ff39b5</string>
+    <string name="recaptcha_site_key" translatable="false">6LeYC0YuAAAAAIuoK9Zyj-JlbKh4uQDCvOb2u_vC</string>
+</resources>

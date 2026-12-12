@@ -1,0 +1,394 @@
+package com.example.ui.tabs
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Badge
+import androidx.compose.material.icons.filled.FlightTakeoff
+import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material.icons.filled.TrendingUp
+import androidx.compose.material.icons.filled.Work
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.engine.CareerOption
+import com.example.engine.DegreeOption
+import com.example.engine.PinoyCatalog
+import com.example.model.EducationLevel
+import com.example.model.SavedLife
+import com.example.model.formatPesos
+import com.example.ui.theme.FiestaRoyalBlue
+import com.example.ui.theme.ManilaSunGold
+import com.example.ui.theme.PesoMonoStyle
+import com.example.ui.theme.PinoyAmber
+import com.example.ui.theme.PinoyGreen
+import com.example.ui.theme.TropicalTeal
+
+@Composable
+fun CareerEduTab(
+    life: SavedLife,
+    onStudyHard: () -> Unit,
+    onEnrollCollege: (DegreeOption, Boolean) -> Unit,
+    onEnrollTesda: () -> Unit,
+    onTakePrcBoardExam: () -> Unit,
+    onApplyCareer: (CareerOption) -> Unit,
+    onWorkHarder: () -> Unit,
+    onUpgradeSariSari: () -> Unit
+) {
+    var selectedDegree by remember { mutableStateOf(PinoyCatalog.degrees.first()) }
+    var showCollegePicker by remember { mutableStateOf(false) }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // Education, State U, TESDA & PRC Board Card
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, FiestaRoyalBlue.copy(alpha = 0.35f))
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.School, contentDescription = "Education", tint = FiestaRoyalBlue)
+                        Spacer(Modifier.width(8.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Edukasyon & Lisensya", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                text = buildString {
+                                    append(life.education().label)
+                                    if (life.degree != "NONE") append(" • ${life.degree}")
+                                    if (life.prcLicensed) append(" • PRC Passer")
+                                    if (life.tesdaCertified) append(" • TESDA NC II")
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Button(
+                            onClick = onStudyHard,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = FiestaRoyalBlue),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("study_hard_button")
+                        ) {
+                            Text("Mag-aral (+Talino)")
+                        }
+                        if (!life.tesdaCertified && life.age >= 17L) {
+                            OutlinedButton(
+                                onClick = onEnrollTesda,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .testTag("enroll_tesda_button")
+                            ) {
+                                Text("TESDA (₱2.5k)")
+                            }
+                        }
+                    }
+
+                    if (life.age >= 18L && life.education() != EducationLevel.COLLEGE && life.education() != EducationLevel.GRADUATE) {
+                        OutlinedButton(
+                            onClick = { showCollegePicker = !showCollegePicker },
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("toggle_college_picker_button")
+                        ) {
+                            Text(if (showCollegePicker) "Itago ang College Courses" else "Mag-College (State U o Private)")
+                        }
+
+                        if (showCollegePicker) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                PinoyCatalog.degrees.forEach { deg ->
+                                    FilterChip(
+                                        selected = selectedDegree == deg,
+                                        onClick = { selectedDegree = deg },
+                                        label = {
+                                            Text(
+                                                if (deg.hasPrcBoard) "${deg.name} (May PRC Board)" else deg.name,
+                                                style = MaterialTheme.typography.labelMedium
+                                            )
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                                Text(
+                                    text = selectedDegree.description,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(
+                                        onClick = {
+                                            onEnrollCollege(selectedDegree, true)
+                                            showCollegePicker = false
+                                        },
+                                        shape = RoundedCornerShape(14.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = TropicalTeal),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(48.dp)
+                                            .testTag("enroll_state_u_button")
+                                    ) {
+                                        Text("State U Exam")
+                                    }
+                                    Button(
+                                        onClick = {
+                                            onEnrollCollege(selectedDegree, false)
+                                            showCollegePicker = false
+                                        },
+                                        shape = RoundedCornerShape(14.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(48.dp)
+                                            .testTag("enroll_private_college_button")
+                                    ) {
+                                        Text("Private (₱15k)")
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (life.education() == EducationLevel.GRADUATE && !life.prcLicensed) {
+                        Button(
+                            onClick = onTakePrcBoardExam,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = ManilaSunGold),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("take_prc_exam_button")
+                        ) {
+                            Icon(Icons.Filled.Badge, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                "Mag-PRC Board Exam (₱8,000 Review)",
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Current Job & Raise + Sari-Sari Store Negosyo
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, TropicalTeal.copy(alpha = 0.4f))
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.Work, contentDescription = "Current Career", tint = TropicalTeal)
+                            Spacer(Modifier.width(8.dp))
+                            Column {
+                                Text(life.careerTitle, style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    "Sahod: ${formatPesos(life.monthlySalaryPesos)}/mo • ${life.careerYears} taon",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+
+                    if (life.monthlySalaryPesos > 0L) {
+                        Button(
+                            onClick = onWorkHarder,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = TropicalTeal),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("work_harder_raise_button")
+                        ) {
+                            Icon(Icons.Filled.TrendingUp, contentDescription = null)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Sipagan & Humingi ng Salary Increase")
+                        }
+                    }
+
+                    // Sari-Sari Store Passive Income Builder
+                    Surface(
+                        color = PinoyAmber.copy(alpha = 0.12f),
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Filled.Storefront, contentDescription = "Sari-sari store", tint = PinoyAmber)
+                            Spacer(Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (life.sariSariLevel == 0L) "Magtayo ng Sari-Sari Store"
+                                    else "Sari-Sari Store Level ${life.sariSariLevel}/5",
+                                    style = MaterialTheme.typography.titleSmall
+                                )
+                                Text(
+                                    text = if (life.sariSariLevel == 0L) "Passive income buwan-buwan (₱15k puhunan)"
+                                    else "Kita: ${formatPesos(life.sariSariMonthlyIncome())}/mo",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Button(
+                                onClick = onUpgradeSariSari,
+                                enabled = life.age >= 18L && life.sariSariLevel < 5L,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.testTag("upgrade_sarisari_button")
+                            ) {
+                                Text(if (life.sariSariLevel == 0L) "Buksan" else if (life.sariSariLevel >= 5L) "MAX" else "Upgrade")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Pinoy Job Board (BPO, OFW, Corporate, Licensed, Local)
+        item {
+            Text(
+                text = "Pinoy Job Board (BPO, OFW, Corporate & Local)",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+
+        items(PinoyCatalog.careers, key = { it.id }) { career ->
+            val blocker = PinoyCatalog.eligibilityMessage(life, career)
+            val isCurrent = life.careerId == career.id
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(
+                    1.dp,
+                    if (isCurrent) PinoyGreen else MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+                )
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            if (career.isOfw) {
+                                Icon(
+                                    Icons.Filled.FlightTakeoff,
+                                    contentDescription = "OFW",
+                                    tint = FiestaRoyalBlue,
+                                    modifier = Modifier.padding(end = 6.dp)
+                                )
+                            }
+                            Text(career.title, style = MaterialTheme.typography.titleSmall)
+                        }
+                        Text(
+                            text = "${formatPesos(career.monthlySalaryPesos)}/mo",
+                            style = PesoMonoStyle.copy(fontSize = 13.sp),
+                            color = PinoyGreen
+                        )
+                    }
+                    Text(
+                        text = career.description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            shape = RoundedCornerShape(50)
+                        ) {
+                            Text(
+                                text = blocker ?: career.category,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (blocker != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                        Button(
+                            onClick = { onApplyCareer(career) },
+                            enabled = blocker == null && !isCurrent,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.testTag("apply_career_${career.id}")
+                        ) {
+                            Text(if (isCurrent) "Current Job" else "Apply")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
