@@ -9,8 +9,8 @@ import com.example.engine.ActionOutcome
 import com.example.engine.CareerOption
 import com.example.engine.DegreeOption
 import com.example.engine.PinoyCatalog
-import com.example.engine.PinoyEventDeck
 import com.example.engine.PinoyLifeEngine
+import com.example.engine.PinoyPlotTwistDeck
 import com.example.engine.PinoyQuizBank
 import com.example.engine.PinoyRelationshipEngine
 import com.example.engine.PinoyWorldEngine
@@ -286,7 +286,7 @@ class GameViewModel(
     fun fallbackToHandcraftedEventAfterAiError() {
         val current = activeLife.value ?: return
         _aiTwistState.value = AiTwistState.Idle
-        _pendingEvent.value = PinoyEventDeck.pickContextualEvent(current)
+        _pendingEvent.value = PinoyPlotTwistDeck.pickPlotTwist(current)
     }
 
     private fun requestAiSurpriseEvent(life: SavedLife) {
@@ -296,10 +296,10 @@ class GameViewModel(
             result.onSuccess { event ->
                 _aiTwistState.value = AiTwistState.Idle
                 _pendingEvent.value = event
-            }.onFailure { err ->
-                _aiTwistState.value = AiTwistState.Error(
-                    err.localizedMessage ?: "Hindi maka-connect sa AI story director."
-                )
+            }.onFailure {
+                // Seamlessly deliver one of the 30 rich Taglish Plot Twists when Gemini AI is unavailable/offline
+                _aiTwistState.value = AiTwistState.Idle
+                _pendingEvent.value = PinoyPlotTwistDeck.pickPlotTwist(life)
             }
         }
     }

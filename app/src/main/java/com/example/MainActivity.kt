@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.audio.PinoyAudioManager
 import com.example.firebase.configureAppCheck
 import com.example.ui.MainGameScreen
 import com.example.ui.auth.AuthScreen
@@ -31,7 +32,10 @@ class MainActivity : ComponentActivity() {
         // STEP 1: Configure Firebase App Check with launch intent BEFORE UI, ViewModels, or Firebase calls
         configureAppCheck(this, intent)
 
-        // STEP 2: Enable full edge-to-edge display
+        // STEP 2: Initialize game audio engine (BGM + SFX)
+        PinoyAudioManager.init(this)
+
+        // STEP 3: Enable full edge-to-edge display
         enableEdgeToEdge()
 
         setContent {
@@ -44,6 +48,16 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        PinoyAudioManager.onForeground()
+    }
+
+    override fun onPause() {
+        PinoyAudioManager.onBackground()
+        super.onPause()
     }
 }
 

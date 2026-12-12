@@ -56,9 +56,9 @@ fun LifeStoryTab(
     val entries = life.parsedJournal()
     val listState = rememberLazyListState()
 
-    LaunchedEffect(entries.size) {
+    LaunchedEffect(entries.size, entries.lastOrNull()?.text) {
         if (entries.isNotEmpty()) {
-            listState.animateScrollToItem(entries.lastIndex)
+            listState.animateScrollToItem(entries.size)
         }
     }
 

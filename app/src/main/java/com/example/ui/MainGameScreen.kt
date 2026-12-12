@@ -26,14 +26,19 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.LocalHospital
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Work
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -45,11 +50,13 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,6 +79,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.R
+import com.example.audio.PinoyAudioManager
 import com.example.data.AiEventRepository
 import com.example.data.CloudSaveRepository
 import com.example.engine.PinoyRelationshipEngine
@@ -144,12 +152,48 @@ fun MainGameScreen(
     var showNewLifeDialog by remember { mutableStateOf(false) }
     var showCloudHubSheet by remember { mutableStateOf(false) }
     var showDoctorSheet by remember { mutableStateOf(false) }
+    var showAudioDialog by remember { mutableStateOf(false) }
+
+    val musicEnabled by PinoyAudioManager.musicEnabled.collectAsStateWithLifecycle()
+    val sfxEnabled by PinoyAudioManager.sfxEnabled.collectAsStateWithLifecycle()
+
+    LaunchedEffect(pendingArrest) {
+        if (pendingArrest != null) {
+            PinoyAudioManager.playSiren()
+        }
+    }
+
+    LaunchedEffect(pendingEvent?.id) {
+        if (pendingEvent != null) {
+            PinoyAudioManager.playTap()
+        }
+    }
+
+    LaunchedEffect(feedback) {
+        val fb = feedback ?: return@LaunchedEffect
+        val summary = fb.summary
+        when {
+            summary.contains("Medalya", ignoreCase = true) ||
+                summary.contains("PASADO", ignoreCase = true) ||
+                summary.contains("JACKPOT", ignoreCase = true) ||
+                summary.contains("DUAL CITIZEN", ignoreCase = true) ||
+                summary.contains("TOPNOTCHER", ignoreCase = true) -> PinoyAudioManager.playTrophy()
+            summary.contains("HULI", ignoreCase = true) ||
+                summary.contains("NAKAKULONG", ignoreCase = true) ||
+                summary.contains("SCAM", ignoreCase = true) ||
+                summary.contains("Tinakbo", ignoreCase = true) -> PinoyAudioManager.playSiren()
+            summary.contains("₱") && fb.isPositive -> PinoyAudioManager.playCash()
+            fb.isPositive -> PinoyAudioManager.playPositive()
+            else -> PinoyAudioManager.playNegative()
+        }
+    }
 
     val savedLives: List<SavedLife> = (livesState as? CloudDataState.Success)?.data ?: emptyList()
     val legacies: List<LifeLegacy> = (legaciesState as? CloudDataState.Success)?.data ?: emptyList()
 
     // Return to main story feed when pressing system back from secondary tabs
     BackHandler(enabled = selectedTab != GameTab.LIFE) {
+        PinoyAudioManager.playTap()
         viewModel.selectTab(GameTab.LIFE)
     }
 
@@ -178,9 +222,33 @@ fun MainGameScreen(
                     }
                 },
                 actions = {
+                    IconButton(
+                        onClick = {
+                            PinoyAudioManager.playTap()
+                            showAudioDialog = true
+                        },
+                        modifier = Modifier.testTag("top_audio_button")
+                    ) {
+                        Icon(
+                            imageVector = if (musicEnabled || sfxEnabled) {
+                                Icons.AutoMirrored.Filled.VolumeUp
+                            } else {
+                                Icons.AutoMirrored.Filled.VolumeOff
+                            },
+                            contentDescription = "Tunog at Musika",
+                            tint = if (musicEnabled || sfxEnabled) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                        )
+                    }
                     if (activeLife?.alive == true) {
                         IconButton(
-                            onClick = { showDoctorSheet = true },
+                            onClick = {
+                                PinoyAudioManager.playTap()
+                                showDoctorSheet = true
+                            },
                             modifier = Modifier.testTag("top_doctor_button")
                         ) {
                             Icon(
@@ -191,7 +259,10 @@ fun MainGameScreen(
                         }
                     }
                     IconButton(
-                        onClick = { showCloudHubSheet = true },
+                        onClick = {
+                            PinoyAudioManager.playTap()
+                            showCloudHubSheet = true
+                        },
                         modifier = Modifier.testTag("open_cloud_hub_button")
                     ) {
                         Icon(
@@ -201,7 +272,10 @@ fun MainGameScreen(
                         )
                     }
                     IconButton(
-                        onClick = { showNewLifeDialog = true },
+                        onClick = {
+                            PinoyAudioManager.playTap()
+                            showNewLifeDialog = true
+                        },
                         modifier = Modifier.testTag("top_new_life_button")
                     ) {
                         Icon(
@@ -211,7 +285,10 @@ fun MainGameScreen(
                         )
                     }
                     IconButton(
-                        onClick = { signOutUser(context, scope) },
+                        onClick = {
+                            PinoyAudioManager.playTap()
+                            signOutUser(context, scope)
+                        },
                         modifier = Modifier.testTag("sign_out_button")
                     ) {
                         Icon(
@@ -249,14 +326,20 @@ fun MainGameScreen(
                     ) {
                         NavigationBarItem(
                             selected = selectedTab == GameTab.LIFE,
-                            onClick = { viewModel.selectTab(GameTab.LIFE) },
+                            onClick = {
+                                PinoyAudioManager.playTap()
+                                viewModel.selectTab(GameTab.LIFE)
+                            },
                             icon = { Icon(Icons.Filled.AutoStories, contentDescription = "Kwento") },
                             label = { Text(GameTab.LIFE.label) },
                             modifier = Modifier.testTag("tab_life")
                         )
                         NavigationBarItem(
                             selected = selectedTab == GameTab.BILLS,
-                            onClick = { viewModel.selectTab(GameTab.BILLS) },
+                            onClick = {
+                                PinoyAudioManager.playTap()
+                                viewModel.selectTab(GameTab.BILLS)
+                            },
                             icon = { Icon(Icons.Filled.AccountBalanceWallet, contentDescription = "Bayarin") },
                             label = { Text(GameTab.BILLS.label) },
                             modifier = Modifier.testTag("tab_bills")
@@ -268,7 +351,10 @@ fun MainGameScreen(
                             modifier = Modifier.padding(horizontal = 4.dp)
                         ) {
                             Button(
-                                onClick = { viewModel.ageUpOneYear() },
+                                onClick = {
+                                    PinoyAudioManager.playAgeUp()
+                                    viewModel.ageUpOneYear()
+                                },
                                 enabled = aiTwistState !is AiTwistState.Loading && pendingEvent == null,
                                 shape = CircleShape,
                                 colors = ButtonDefaults.buttonColors(
@@ -297,7 +383,10 @@ fun MainGameScreen(
 
                         NavigationBarItem(
                             selected = selectedTab == GameTab.CAREER,
-                            onClick = { viewModel.selectTab(GameTab.CAREER) },
+                            onClick = {
+                                PinoyAudioManager.playTap()
+                                viewModel.selectTab(GameTab.CAREER)
+                            },
                             icon = { Icon(Icons.Filled.Work, contentDescription = "Trabaho") },
                             label = { Text(GameTab.CAREER.label) },
                             modifier = Modifier.testTag("tab_career")
@@ -305,6 +394,7 @@ fun MainGameScreen(
                         NavigationBarItem(
                             selected = selectedTab == GameTab.FAMILY || selectedTab == GameTab.HUSTLE,
                             onClick = {
+                                PinoyAudioManager.playTap()
                                 val next = if (selectedTab == GameTab.FAMILY) GameTab.HUSTLE else GameTab.FAMILY
                                 viewModel.selectTab(next)
                             },
@@ -688,6 +778,120 @@ fun MainGameScreen(
             onDismiss = { showCloudHubSheet = false }
         )
     }
+
+    if (showAudioDialog) {
+        AudioSettingsDialog(
+            musicEnabled = musicEnabled,
+            sfxEnabled = sfxEnabled,
+            onToggleMusic = { PinoyAudioManager.setMusicEnabled(it) },
+            onToggleSfx = { PinoyAudioManager.setSfxEnabled(it) },
+            onTestSfx = { PinoyAudioManager.playTrophy() },
+            onDismiss = { showAudioDialog = false }
+        )
+    }
+}
+
+@Composable
+private fun AudioSettingsDialog(
+    musicEnabled: Boolean,
+    sfxEnabled: Boolean,
+    onToggleMusic: (Boolean) -> Unit,
+    onToggleSfx: (Boolean) -> Unit,
+    onTestSfx: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = "Tunog at Musika",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text(
+                    text = "I-control ang background music at sound effects ng Buhay Pinoy.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.MusicNote,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Column {
+                            Text("Background Music", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                text = "Pinoy chill acoustic loop",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Switch(
+                        checked = musicEnabled,
+                        onCheckedChange = onToggleMusic,
+                        modifier = Modifier.testTag("switch_bgm")
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.GraphicEq,
+                            contentDescription = null,
+                            tint = PinoyGreen
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Column {
+                            Text("Sound Effects (SFX)", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                text = "Tap, cash, +1 taon, medalya, sirena",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Switch(
+                        checked = sfxEnabled,
+                        onCheckedChange = onToggleSfx,
+                        modifier = Modifier.testTag("switch_sfx")
+                    )
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onTestSfx,
+                enabled = sfxEnabled
+            ) {
+                Text("Test SFX")
+            }
+        },
+        confirmButton = {
+            Button(onClick = onDismiss) {
+                Text("Okay")
+            }
+        }
+    )
 }
 
 @Composable

@@ -83,6 +83,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.R
+import com.example.audio.PinoyAudioManager
 import com.example.engine.PinoyCatalog
 import com.example.model.ActiveQuizChallenge
 import com.example.model.DoctorOption
@@ -1469,6 +1470,9 @@ fun QuizChallengeDialog(
                                     selectedChoice = idx
                                     if (idx == currentQuestion.correctIndex) {
                                         correctCount += 1
+                                        PinoyAudioManager.playPositive()
+                                    } else {
+                                        PinoyAudioManager.playNegative()
                                     }
                                 }
                                 .testTag("quiz_choice_$idx")

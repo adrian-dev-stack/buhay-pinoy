@@ -768,11 +768,11 @@ enum class HousingTier(
     val happinessPerYear: Int,
     val description: String
 ) {
-    PARENTS_HOUSE("Bahay ng Magulang", 0L, 1, "Libre upa pero may kasamang sermon at utos."),
-    BEDSPACE("Bedspace / Boarding", 4_500L, -1, "Tipid sa upa malapit sa sakayan, shared CR."),
-    APARTMENT("Apartment (2BR)", 14_000L, 2, "May privacy at sariling kusina."),
-    CONDO("BGC / Makati Condo", 32_000L, 4, "Malapit sa opisina, may pool at gym."),
-    OWN_HOUSE("Sariling Bahay (Pag-IBIG)", 18_500L, 5, "Amortization pero habambuhay na investment.");
+    PARENTS_HOUSE("Bahay ng Magulang", 0L, 0, "Libre upa pero may kasamang sermon at utos."),
+    BEDSPACE("Bedspace / Boarding", 4_500L, -2, "Tipid sa upa malapit sa sakayan, shared CR."),
+    APARTMENT("Apartment (2BR)", 14_000L, 1, "May privacy at sariling kusina."),
+    CONDO("BGC / Makati Condo", 32_000L, 1, "Malapit sa opisina, may pool at gym — mahal ang assoc dues."),
+    OWN_HOUSE("Sariling Bahay (Pag-IBIG)", 18_500L, 2, "Amortization pero habambuhay na investment.");
 
     companion object {
         fun fromRaw(raw: String): HousingTier =
@@ -788,8 +788,8 @@ enum class ElectricTier(
 ) {
     TIPID_FAN("Tipid Mode (1 Fan)", 1_500L, -2, "Patay ilaw sa umaga, electric fan sa gabi."),
     ELECTRIC_FAN("Standard Bahay", 3_800L, 0, "Ref, TV, at electric fan buong araw."),
-    AIRCON_NIGHT("Inverter Aircon (Gabi)", 6_800L, 2, "Presko ang tulog kahit summer sa Maynila."),
-    FULL_AIRCON("24/7 Aircon + Appliances", 13_500L, 4, "Malamig parang mall, pero nakakagulat ang Meralco!");
+    AIRCON_NIGHT("Inverter Aircon (Gabi)", 6_800L, 1, "Presko ang tulog kahit summer sa Maynila."),
+    FULL_AIRCON("24/7 Aircon + Appliances", 13_500L, 1, "Malamig parang mall, pero nakakagulat ang Meralco!");
 
     companion object {
         fun fromRaw(raw: String): ElectricTier =
@@ -805,7 +805,7 @@ enum class WifiTier(
 ) {
     NONE("Walang Internet", 0L, -1, "Piso-WiFi lang sa kanto kapag kailangan."),
     PREPAID_DATA("Prepaid Load / Promo", 600L, 0, "Sakto pang-chat, TikTok, at online banking."),
-    FIBER_PLAN("Fiber Unli Wi-Fi", 1_699L, 2, "Swak sa WFH, online selling, at streaming.");
+    FIBER_PLAN("Fiber Unli Wi-Fi", 1_699L, 0, "Swak sa WFH, online selling, at streaming.");
 
     companion object {
         fun fromRaw(raw: String): WifiTier =
@@ -820,9 +820,9 @@ enum class PadalaTier(
     val description: String
 ) {
     NONE("Walang Padala", 0L, -4, "Solo muna ang budget — baka magtampo sina Nanay."),
-    MODEST("Konting Tulong", 3_500L, 2, "Pang-grocery at gamot nina Mama at Papa."),
-    BREADWINNER("Full Breadwinner", 10_000L, 5, "Sagot mo ang bills at tuition ng kapatid."),
-    GENEROUS("Generous / Balikbayan", 22_000L, 9, "Buong angkan masaya — ikaw ang paborito sa reunion!");
+    MODEST("Konting Tulong", 3_500L, 0, "Pang-grocery at gamot nina Mama at Papa."),
+    BREADWINNER("Full Breadwinner", 10_000L, 1, "Sagot mo ang bills at tuition ng kapatid."),
+    GENEROUS("Generous / Balikbayan", 22_000L, 2, "Malaking tulong, pero kailangan pa rin ng oras at bonding!");
 
     companion object {
         fun fromRaw(raw: String): PadalaTier =

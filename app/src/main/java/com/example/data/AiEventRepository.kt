@@ -1,6 +1,7 @@
 package com.example.data
 
 import android.util.Log
+import com.example.engine.PinoyPlotTwistDeck
 import com.example.model.EventCategory
 import com.example.model.EventChoice
 import com.example.model.LifeEvent
@@ -25,8 +26,8 @@ import org.json.JSONObject
 import java.util.UUID
 
 private const val TAG = "AiEventRepository"
-private const val PRIMARY_TIMEOUT_MS = 25_000L
-private const val FALLBACK_TIMEOUT_MS = 35_000L
+private const val PRIMARY_TIMEOUT_MS = 10_000L
+private const val FALLBACK_TIMEOUT_MS = 12_000L
 
 private val TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:429|503|504)\\b")
 private val NON_TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:400|401|403)\\b")
@@ -145,8 +146,10 @@ class AiEventRepository {
 
     suspend fun generateSurpriseEvent(life: SavedLife): Result<LifeEvent> {
         val recentLog = life.parsedJournal().takeLast(3).joinToString(" | ") { "Age ${it.age}: ${it.text}" }
+        val themeIdea = PinoyPlotTwistDeck.promptThemes.random()
         val prompt = """
             Generate ONE fresh, unexpected Taglish surprise life event for this Filipino character:
+            - Twist Theme Inspiration: $themeIdea
             - Name: ${life.characterName}, Age: ${life.age}, Hometown: ${life.hometown}
             - Family Background: ${life.familyBackground().label}, Parents Alive: ${life.parentsAlive}, Partner: ${life.partnerName.ifBlank { "Single" }}, Kids: ${life.childrenCount}
             - Current Role/Career: ${life.careerTitle} (OFW: ${life.workingAbroad}, Sari-Sari Store Level: ${life.sariSariLevel})
@@ -154,7 +157,7 @@ class AiEventRepository {
             - Finances: Cash ₱${life.cashPesos}, Salary ₱${life.monthlySalaryPesos}/mo, 5-6 Debt ₱${life.debt56Pesos}, Unpaid Bills ₱${life.unpaidBillsPesos}, Power Cut: ${life.powerCutActive}
             - Stats (0-100): Health ${life.health}, Happiness ${life.happiness}, Smarts ${life.smarts}, Looks ${life.looks}, Family Ties ${life.familyTies}
             - Recent events: $recentLog
-            Make sure the event fits age ${life.age} (e.g., school/baon/barkada if under 18; work/bills/adulting/hustle/family if 18+). Provide exactly 3 distinct choices.
+            Make sure the event fits age ${life.age} and reflects realistic Philippine costs & interconnected trade-offs (being rich doesn't guarantee happiness or health). Provide exactly 3 distinct choices.
         """.trimIndent()
 
         return try {

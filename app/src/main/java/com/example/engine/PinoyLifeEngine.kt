@@ -199,7 +199,8 @@ object PinoyLifeEngine {
         var monthlySalary = life.monthlySalaryPesos
         var careerYears = life.careerYears
         var parentsAlive = life.parentsAlive
-        // Reset per-year anti-spam cooldowns cleanly on every new birthday (+1 Taon)!
+        // Snapshot the player's choices from the past year BEFORE resetting cooldowns!
+        val prevActions = life.extraState().yearlyActions
         var extra = life.extraState().copy(yearlyActions = emptyMap())
 
         // 0. Jail sentence countdown
@@ -488,7 +489,7 @@ object PinoyLifeEngine {
             }
         }
 
-        // 3. Relationships Aging & Realistic Annual Stat Dynamics (Every Age!)
+        // 3. Relationships Aging & Connected Choice-Driven Stat Simulation!
         val relYear = PinoyRelationshipEngine.ageUpRelationships(
             life = life,
             newAge = newAge.toInt(),
@@ -500,52 +501,124 @@ object PinoyLifeEngine {
         familyTies += relYear.familyTiesDelta
         cash += relYear.inheritancePesos
 
-        // Realistic natural wear-and-tear, work stress, aging & lifestyle drift so +1 Taon always feels alive!
+        val didGym = (prevActions["gym"] ?: 0) > 0
+        val didDoc = (prevActions["doc"] ?: 0) > 0
+        val didTravel = (prevActions["travel"] ?: 0) > 0
+        val didSelfCare = didGym || didDoc || didTravel
+        val didBonding = (prevActions["fam_bond"] ?: 0) > 0 ||
+            (prevActions["fiesta"] ?: 0) > 0 ||
+            didTravel ||
+            prevActions.keys.any { it.startsWith("r_") }
+        val didLearn = (prevActions["study"] ?: 0) > 0 || edu == EducationLevel.COLLEGE || newAge < 18L
+        val didGroom = (prevActions["ukay"] ?: 0) > 0 || didGym
+        val hustleCount = (prevActions["raise"] ?: 0) + (prevActions["live"] ?: 0) + (prevActions["vlog"] ?: 0) + (prevActions["crime"] ?: 0)
+        val activeIncomeStreams = (if (monthlySalary > 0L) 1 else 0) +
+            (if (life.sariSariLevel > 0L) 1 else 0) +
+            (if (extra.extraNegosyo != com.example.model.ExtraNegosyoType.NONE) 1 else 0) +
+            extra.properties.size.coerceAtMost(3)
+        val isWealthy = life.netWorthPesos() >= 2_000_000L || monthlySalary >= 120_000L
         val isHighStressJob = careerId.startsWith("BPO") || careerId == "DELIVERY_RIDER" || careerId == "FAST_FOOD" || extra.isInJail
         val hasCarComfort = !extra.isInJail && (extra.vehicle == com.example.model.VehicleTier.USED_SEDAN || extra.vehicle == com.example.model.VehicleTier.SUV)
 
+        val lifestyleNotes = mutableListOf<String>()
+
         when {
             newAge < 18L -> {
-                health += Random.nextInt(-2, 3)
-                happiness += Random.nextInt(-3, 4)
-                looks += Random.nextInt(-2, 3)
-                smarts += Random.nextInt(1, 3)
+                health += Random.nextInt(-3, 3)
+                happiness += Random.nextInt(-4, 4)
+                looks += Random.nextInt(-3, 3)
+                smarts += if ((prevActions["study"] ?: 0) > 0) Random.nextInt(2, 5) else Random.nextInt(-2, 2)
             }
             else -> {
-                // Health: commute, work stress, and natural aging across all adult stages
-                val baseHealthDrain = when {
-                    newAge >= 70L -> Random.nextInt(7, 13)
-                    newAge >= 50L -> Random.nextInt(5, 10)
-                    newAge >= 30L -> Random.nextInt(3, 7)
-                    else -> Random.nextInt(2, 5)
+                // A. Health: reflects self-care, work stress, wealth lifestyle, and natural aging
+                val ageWear = when {
+                    newAge >= 75L -> Random.nextInt(8, 13)
+                    newAge >= 60L -> Random.nextInt(6, 10)
+                    newAge >= 45L -> Random.nextInt(4, 7)
+                    newAge >= 30L -> Random.nextInt(3, 6)
+                    else -> Random.nextInt(1, 4)
                 }
-                val jobDrain = if (isHighStressJob) Random.nextInt(2, 4) else if (monthlySalary > 0L) 1 else 0
-                val comfortOffset = if (hasCarComfort) 1 else 0
-                health -= (baseHealthDrain + jobDrain - comfortOffset).coerceAtLeast(1)
+                val sedentaryToll = if (!didSelfCare) Random.nextInt(3, 6) else 0
+                val jobToll = if (isHighStressJob) Random.nextInt(3, 5) else if (monthlySalary > 0L) 1 else 0
+                val wealthHealthToll = if (isWealthy && !didGym && !didDoc) Random.nextInt(2, 5) else 0
+                val comfortRelief = if (hasCarComfort) 1 else 0
+                health -= (ageWear + sedentaryToll + jobToll + wealthHealthToll - comfortRelief).coerceAtLeast(1)
 
-                // Happiness: adulting bills & work fatigue offset by housing, pet, and family
-                val adultStress = Random.nextInt(4, 8)
-                happiness -= adultStress
-                val isUnemployedNoIncome = !extra.isInJail && newAge >= 22L && monthlySalary == 0L &&
-                    life.sariSariLevel == 0L && extra.extraNegosyo == com.example.model.ExtraNegosyoType.NONE &&
-                    extra.properties.isEmpty() && edu != EducationLevel.COLLEGE
+                if (!didSelfCare && newAge >= 22L) {
+                    lifestyleNotes.add("walang gym/check-up")
+                }
+
+                // B. Happiness: Money does NOT buy happiness! Wealth pressure, burnout, & neglect hurt Saya
+                happiness -= Random.nextInt(3, 6) // natural adulting fatigue
+                if (isWealthy) {
+                    // Golden handcuffs: managing assets, taxes, fake friends & relatives asking balato
+                    val tycoonStress = if (didTravel || didBonding) Random.nextInt(1, 3) else Random.nextInt(4, 8)
+                    happiness -= tycoonStress
+                    if (!didTravel && !didBonding) {
+                        lifestyleNotes.add("mayaman pero puro stress at kulang sa pahinga")
+                    }
+                }
+                if (activeIncomeStreams >= 3 || hustleCount >= 3) {
+                    happiness -= Random.nextInt(3, 6)
+                    health -= Random.nextInt(2, 4)
+                    lifestyleNotes.add("sobrang busy sa trabaho/negosyo")
+                }
+                val isUnemployedNoIncome = !extra.isInJail && newAge >= 22L && activeIncomeStreams == 0 && edu != EducationLevel.COLLEGE
                 if (isUnemployedNoIncome) {
+                    happiness -= 6
+                    lifestyleNotes.add("walang trabaho/kita")
+                }
+                if (debt56 > 0L || unpaidBills > 0L || powerCut) {
+                    happiness -= 5
+                    health -= 3
+                    lifestyleNotes.add("stress sa utang/bayarin")
+                }
+                if (didTravel) {
+                    happiness += 3
+                }
+
+                // C. Family Ties: Presence > Money! Neglecting bonding drains Pamilya & Saya even if rich
+                if (!didBonding) {
+                    familyTies -= Random.nextInt(5, 9)
+                    happiness -= Random.nextInt(3, 6)
+                    lifestyleNotes.add("kulang sa bonding sa pamilya/partner")
+                } else {
+                    familyTies += Random.nextInt(1, 3)
+                    happiness += 2
+                }
+
+                // D. Smarts: Mental sharpness decays when you don't study or read
+                if (newAge >= 22L && !didLearn) {
+                    val skilledJob = careerId in setOf("SOFTWARE_DEV", "PRC_PRO", "CORP_ANALYST", "BPO_TL", "SENATOR", "CITY_MAYOR")
+                    smarts -= if (skilledJob) Random.nextInt(1, 4) else Random.nextInt(3, 6)
+                }
+
+                // E. Looks: Natural grooming & aging drift unless maintaining Porma
+                val looksDrift = if (!didGroom) Random.nextInt(4, 8) else Random.nextInt(1, 3)
+                val ageLooksDrift = if (newAge >= 40L) Random.nextInt(1, 4) else 0
+                val vehicleBoost = if (!extra.isInJail && extra.vehicle.looksPerYear > 0) 1 else 0
+                looks = looks - looksDrift - ageLooksDrift + vehicleBoost + (if (didGym) 2 else 0)
+
+                // F. Cross-Stat Interconnection (Every stat affects the others realistically!)
+                if (health < 55) {
+                    happiness -= 5
+                    looks -= 4
+                    lifestyleNotes.add("mahina ang katawan kaya apektado ang saya")
+                }
+                if (happiness < 45) {
+                    health -= 4
+                    smarts -= 3
+                }
+                if (familyTies < 50) {
                     happiness -= 5
                 }
-
-                // Smarts: slight natural rust if not studying/reading regularly
-                if (edu != EducationLevel.COLLEGE && newAge >= 24L) {
-                    val skilledJob = careerId in setOf("SOFTWARE_DEV", "PRC_PRO", "CORP_ANALYST", "BPO_TL", "SENATOR", "CITY_MAYOR")
-                    smarts += if (skilledJob) Random.nextInt(-2, 2) else -Random.nextInt(1, 4)
+                if (looks < 40) {
+                    happiness -= 2
                 }
-
-                // Looks: natural grooming & aging upkeep drift (motivates Barbero/Ukay/Gym!)
-                val looksDrift = Random.nextInt(2, 5) + if (newAge >= 40L) Random.nextInt(1, 3) else 0
-                val vehicleBoost = if (!extra.isInJail && extra.vehicle.looksPerYear > 0) (extra.vehicle.looksPerYear / 3).coerceAtLeast(1) else 0
-                looks = looks - looksDrift + vehicleBoost
-
-                // Family Ties: busy adulting naturally drifts slightly unless sending padala or bonding
-                familyTies -= Random.nextInt(2, 5)
+                if (extra.hasCriminalRecord && !extra.isInJail) {
+                    happiness -= 2
+                    familyTies -= 2
+                }
             }
         }
 
@@ -555,6 +628,34 @@ object PinoyLifeEngine {
         smarts = smarts.coerceIn(0, 100)
         looks = looks.coerceIn(0, 100)
         familyTies = familyTies.coerceIn(0, 100)
+
+        // Log a clear cause-and-effect lifestyle reflection so the player sees WHY stats moved!
+        val dHealthPre = health - life.health.toInt()
+        val dHappyPre = happiness - life.happiness.toInt()
+        val dSmartsPre = smarts - life.smarts.toInt()
+        val dLooksPre = looks - life.looks.toInt()
+        val dFamilyPre = familyTies - life.familyTies.toInt()
+        if (newAge >= 18L && (lifestyleNotes.isNotEmpty() || dHealthPre <= -4 || dHappyPre <= -4)) {
+            val reasons = if (lifestyleNotes.isNotEmpty()) {
+                lifestyleNotes.take(2).joinToString(" at ")
+            } else {
+                "normal na pagod at edad"
+            }
+            val deltaList = buildList {
+                if (dHealthPre != 0) add("Health ${signed(dHealthPre)}")
+                if (dHappyPre != 0) add("Saya ${signed(dHappyPre)}")
+                if (dSmartsPre != 0) add("Talino ${signed(dSmartsPre)}")
+                if (dLooksPre != 0) add("Porma ${signed(dLooksPre)}")
+                if (dFamilyPre != 0) add("Pamilya ${signed(dFamilyPre)}")
+            }.joinToString(", ")
+            logs.add(
+                JournalEntry(
+                    newAge.toInt(),
+                    EventCategory.LIFE,
+                    "Kalagayan ngayong taon ($reasons): $deltaList."
+                ).encode()
+            )
+        }
 
         // 4. Mortality check
         var alive = true
@@ -619,31 +720,40 @@ object PinoyLifeEngine {
             if (dSmarts != 0) add("Talino ${signed(dSmarts)}")
             if (dLooks != 0) add("Porma ${signed(dLooks)}")
             if (dFamily != 0) add("Pamilya ${signed(dFamily)}")
-        }.take(3).joinToString(", ")
+        }.take(4).joinToString(", ")
 
         val badgeNote = unlockedBadges.firstOrNull()?.let { " • Medalya: ${it.title}!" } ?: ""
         val statPart = if (statSummary.isNotBlank()) " • $statSummary" else ""
         val fbText = if (!alive) {
             "Paalam, ${life.characterName} (Edad $newAge)"
         } else {
-            "Edad $newAge$statPart • Cash: ${formatPesos(updated.cashPesos)}$badgeNote"
+            "Edad $newAge$statPart$badgeNote"
         }
 
         return YearAdvanceOutcome(
             updatedLife = updated,
             triggeredEvent = handcraftedEvent,
             shouldRequestAiTwist = shouldAiTwist,
-            feedback = StatDeltaFeedback(fbText, alive)
+            feedback = StatDeltaFeedback(fbText, alive && dHealth >= -6 && dHappy >= -6)
         )
     }
 
     fun applyChoice(life: SavedLife, event: LifeEvent, choice: EventChoice): ActionOutcome {
+        // Interconnected ripple effects on choices too (severe health/family/stress hits ripple across stats!)
+        val rippleHealth = if (choice.happinessDelta <= -10) -2 else 0
+        val rippleHappy = (if (choice.healthDelta <= -8) -2 else 0) + (if (choice.familyDelta <= -10) -3 else 0)
+        val rippleLooks = if (choice.healthDelta <= -10) -2 else 0
+
+        val effHealth = choice.healthDelta + rippleHealth
+        val effHappy = choice.happinessDelta + rippleHappy
+        val effLooks = choice.looksDelta + rippleLooks
+
         val newCash = (life.cashPesos + choice.cashDeltaPesos).coerceIn(-50_000_000L, 999_999_999L)
         val newDebt = (life.debt56Pesos + choice.debtDeltaPesos).coerceIn(0L, 99_999_999L)
-        val newHealth = (life.health + choice.healthDelta).coerceIn(0L, 100L)
-        val newHappiness = (life.happiness + choice.happinessDelta).coerceIn(0L, 100L)
+        val newHealth = (life.health + effHealth).coerceIn(0L, 100L)
+        val newHappiness = (life.happiness + effHappy).coerceIn(0L, 100L)
         val newSmarts = (life.smarts + choice.smartsDelta).coerceIn(0L, 100L)
-        val newLooks = (life.looks + choice.looksDelta).coerceIn(0L, 100L)
+        val newLooks = (life.looks + effLooks).coerceIn(0L, 100L)
         val newFamily = (life.familyTies + choice.familyDelta).coerceIn(0L, 100L)
 
         val entry = JournalEntry(
