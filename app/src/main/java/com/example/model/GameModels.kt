@@ -149,7 +149,518 @@ data class DatingCandidate(
     val craziness: Int
 )
 
+enum class DoctorOption(
+    val label: String,
+    val costPesos: Long,
+    val subtitle: String,
+    val healthHint: String
+) {
+    BARANGAY_HEALTH_CENTER(
+        label = "Barangay Health Center",
+        costPesos = 0L,
+        subtitle = "Libreng check-up at basic na gamot sa barangay.",
+        healthHint = "+8 to +14 Health"
+    ),
+    PRIVATE_CLINIC(
+        label = "Private Clinic / Doktor",
+        costPesos = 1_800L,
+        subtitle = "Konsulta sa doktor, reseta, at kumpletong gamot.",
+        healthHint = "+20 to +28 Health"
+    ),
+    PRIVATE_HOSPITAL(
+        label = "Private Hospital Executive Care",
+        costPesos = 8_500L,
+        subtitle = "Lab tests, specialist, at mabilis na recovery pag malala.",
+        healthHint = "+38 to +50 Health"
+    ),
+    ALBULARYO(
+        label = "Albularyo / Hilot sa Kanto",
+        costPesos = 300L,
+        subtitle = "Baka gumaling sa tawas at hilot... o baka mas lumala!",
+        healthHint = "Risky: +16 or -6 Health"
+    )
+}
+
+data class QuizQuestion(
+    val prompt: String,
+    val choices: List<String>,
+    val correctIndex: Int,
+    val explanation: String
+)
+
+enum class QuizChallengeType {
+    STATE_U_ENTRANCE,
+    PRC_BOARD_EXAM,
+    TESDA_ASSESSMENT,
+    JOB_INTERVIEW,
+    LTO_EXAM,
+    COURT_DEFENSE
+}
+
+data class ActiveQuizChallenge(
+    val type: QuizChallengeType,
+    val title: String,
+    val subtitle: String,
+    val passScore: Int,
+    val questions: List<QuizQuestion>,
+    val degreeName: String? = null,
+    val careerId: String? = null,
+    val crimeOption: CrimeOption? = null,
+    val sentenceYears: Int = 0
+)
+
+enum class ValidIdType(
+    val label: String,
+    val costPesos: Long,
+    val benefitSummary: String
+) {
+    NATIONAL_ID("National ID (PhilSys)", 0L, "Libre — 3 taon bago plastic card pero valid kahit papel!"),
+    PHILHEALTH("PhilHealth Member", 500L, "40% discount sa Private Clinic at Private Hospital!"),
+    SSS("SSS Member", 600L, "₱8,500/mo SSS Pension pagtuntong ng Edad 60+!"),
+    PAGIBIG("Pag-IBIG Fund", 400L, "Unlock Pag-IBIG MP2 (7%/yr) + ₱30k discount sa Bahay!"),
+    LTO_LICENSE("LTO Driver's License", 1_500L, "Kailangan ng LTO Exam Quiz — unlock Motor at Kotse!"),
+    PASSPORT("DFA Passport", 1_200L, "Kailangan bago makapag-apply sa OFW jobs abroad!");
+
+    companion object {
+        fun fromRaw(raw: String): ValidIdType? = entries.firstOrNull { it.name == raw }
+    }
+}
+
+enum class VehicleTier(
+    val label: String,
+    val purchasePricePesos: Long,
+    val monthlyCostPesos: Long,
+    val looksPerYear: Int,
+    val description: String
+) {
+    COMMUTE("Jeepney / MRT Commuter", 0L, 0L, 0, "Tipid pero ingat sa 3-hour EDSA traffic at siksikan."),
+    SCOOTER("Motorcycle (NMAX / Click)", 78_000L, 1_800L, 3, "Iwas traffic! +₱6,000/mo bonus kapag Delivery Rider."),
+    USED_SEDAN("Used Sedan (Vios / Wigo)", 320_000L, 5_500L, 6, "Aircon sa biyahe, pogi sa date at family outing!"),
+    SUV("Brand New SUV (Fortuner)", 1_450_000L, 12_000L, 10, "Big-time sa subdivision! Malakas sa porma at gas.");
+
+    fun resaleValuePesos(): Long = (purchasePricePesos * 0.65).toLong()
+
+    companion object {
+        fun fromRaw(raw: String): VehicleTier = entries.firstOrNull { it.name == raw } ?: COMMUTE
+    }
+}
+
+enum class ExtraNegosyoType(
+    val label: String,
+    val setupCostPesos: Long,
+    val monthlyIncomePesos: Long,
+    val description: String
+) {
+    NONE("Wala pa", 0L, 0L, "Magbukas ng dagdag na Pinoy business bukod sa Sari-Sari Store."),
+    PARES_STALL("Pares Overload / Tapsilogan", 35_000L, 11_000L, "Pila ang riders at estudyante gabi-gabi!"),
+    MILK_TEA_CART("Iced Coffee / Milk Tea Cart", 65_000L, 19_000L, "Patok sa Gen Z malapit sa school at BPO!"),
+    PISO_NET("Piso-Net / Computer Shop", 90_000L, 24_000L, "Puno ng mga kabataan tuwing walang pasok!"),
+    WATER_STATION("Water Refilling Station", 140_000L, 34_000L, "Araw-araw kailangan ng buong barangay — steady income!");
+
+    fun assetValuePesos(): Long = (setupCostPesos * 0.75).toLong()
+
+    companion object {
+        fun fromRaw(raw: String): ExtraNegosyoType = entries.firstOrNull { it.name == raw } ?: NONE
+    }
+}
+
+enum class CrimeOption(
+    val label: String,
+    val subtitle: String,
+    val bailPesos: Long,
+    val minJailYears: Int,
+    val maxJailYears: Int
+) {
+    PETTY_THEFT(
+        label = "Mang-Snatch / Shoplift",
+        subtitle = "Mabilisang pera (₱2.5k–₱8k), pero 50% huli ng pulis!",
+        bailPesos = 15_000L,
+        minJailYears = 1,
+        maxJailYears = 2
+    ),
+    ONLINE_SCAM(
+        label = "Estafa / Online Budol",
+        subtitle = "Malaking pera (₱18k–₱45k), pero 50% NBI entrapment!",
+        bailPesos = 45_000L,
+        minJailYears = 3,
+        maxJailYears = 5
+    ),
+    ILLEGAL_DRUGS(
+        label = "Gumamit ng Bawal na Gamot",
+        subtitle = "Pansamantalang high (+15 Saya, -18 Health), 50% buy-bust / kulong!",
+        bailPesos = 80_000L,
+        minJailYears = 4,
+        maxJailYears = 8
+    ),
+    HEAVY_ASSAULT(
+        label = "Matinding Krimen / Patayin ang Kaaway",
+        subtitle = "Extreme BitLife chaos! 50% huli ng pulis (10–20 yrs kulong, ₱250k bail)!",
+        bailPesos = 250_000L,
+        minJailYears = 10,
+        maxJailYears = 20
+    )
+}
+
+data class PendingArrest(
+    val crime: CrimeOption,
+    val headline: String,
+    val bailPesos: Long,
+    val sentenceYears: Int
+)
+
+data class MandatoryDeductions(
+    val sssPesos: Long = 0L,
+    val philHealthPesos: Long = 0L,
+    val pagIbigPesos: Long = 0L,
+    val withholdingTaxPesos: Long = 0L
+) {
+    val totalPesos: Long
+        get() = sssPesos + philHealthPesos + pagIbigPesos + withholdingTaxPesos
+}
+
+enum class RealEstateType(
+    val label: String,
+    val purchasePricePesos: Long,
+    val monthlyRentPesos: Long,
+    val appreciationRatePerYear: Double,
+    val description: String
+) {
+    BEDSPACE_UNIT(
+        label = "Paupahang Kwarto / Bedspace",
+        purchasePricePesos = 120_000L,
+        monthlyRentPesos = 4_800L,
+        appreciationRatePerYear = 0.05,
+        description = "Malapit sa sakayan — laging may estudyante o worker na umuupa!"
+    ),
+    PROVINCE_FARM_LOT(
+        label = "Farm Lot & Kubo sa Probinsya",
+        purchasePricePesos = 280_000L,
+        monthlyRentPesos = 9_500L,
+        appreciationRatePerYear = 0.065,
+        description = "Tahimik na lupa — may ani at tumataas ang zonal value taon-taon!"
+    ),
+    STUDIO_CONDO(
+        label = "Studio Condo (BGC / QC)",
+        purchasePricePesos = 950_000L,
+        monthlyRentPesos = 26_000L,
+        appreciationRatePerYear = 0.075,
+        description = "Patok sa Airbnb staycation at BPO expats!"
+    ),
+    APARTMENT_BUILDING(
+        label = "4-Door Apartment (Paupahan)",
+        purchasePricePesos = 2_400_000L,
+        monthlyRentPesos = 72_000L,
+        appreciationRatePerYear = 0.085,
+        description = "Ultimate Pinoy retirement dream — taga-singil ka na lang ng renta!"
+    );
+
+    companion object {
+        fun fromRaw(raw: String): RealEstateType? = entries.firstOrNull { it.name == raw }
+    }
+}
+
+data class OwnedProperty(
+    val id: String,
+    val type: RealEstateType,
+    val yearsHeld: Int = 0
+) {
+    fun currentValuePesos(): Long {
+        var value = type.purchasePricePesos.toDouble()
+        repeat(yearsHeld.coerceIn(0, 50)) {
+            value *= (1.0 + type.appreciationRatePerYear)
+        }
+        return value.toLong().coerceAtMost(50_000_000L)
+    }
+}
+
+enum class PetType(
+    val label: String,
+    val adoptionCostPesos: Long,
+    val guardsHouse: Boolean,
+    val defaultNames: List<String>,
+    val description: String
+) {
+    ASPIN(
+        label = "Aspin (Asong Pinoy Rescue)",
+        adoptionCostPesos = 500L,
+        guardsHouse = true,
+        defaultNames = listOf("Bantay", "Brownie", "Tagpi", "Blackie"),
+        description = "Loyal na bantay-bahay! Tinatakot ang akyat-bahay at sobrang lambing!"
+    ),
+    PUSPIN(
+        label = "Puspin (Pusang Pinoy Rescue)",
+        adoptionCostPesos = 300L,
+        guardsHouse = false,
+        defaultNames = listOf("Mingming", "Muning", "Choco", "Kikay"),
+        description = "Tipid sa pagkain, tagahuli ng daga, at stress-reliever pag-uwi!"
+    ),
+    SHIH_TZU(
+        label = "Shih Tzu (Alagang Sosyalin)",
+        adoptionCostPesos = 12_000L,
+        guardsHouse = false,
+        defaultNames = listOf("Princess", "Mochi", "Bella", "Snowy"),
+        description = "Naka-diaper sa mall — lakas makadagdag ng Porma at Saya!"
+    ),
+    CORGI(
+        label = "Corgi (BGC Fur Baby)",
+        adoptionCostPesos = 35_000L,
+        guardsHouse = true,
+        defaultNames = listOf("Waffles", "Biscuit", "Milo", "Pandesal"),
+        description = "Viral sa TikTok ang cute na lakad — +Saya at +Porma taon-taon!"
+    );
+
+    companion object {
+        fun fromRaw(raw: String): PetType? = entries.firstOrNull { it.name == raw }
+    }
+}
+
+data class PetCompanion(
+    val type: PetType,
+    val name: String,
+    val age: Int = 1,
+    val happiness: Int = 85,
+    val health: Int = 90
+)
+
+enum class SchoolClubType(
+    val label: String,
+    val unlockedCareerId: String,
+    val description: String
+) {
+    NONE("Walang Org", "", "Sumali sa org habang High School o College para sa Fame Career!"),
+    BASKETBALL_VARSITY(
+        label = "UAAP / NCAA Basketball Varsity",
+        unlockedCareerId = "PRO_PBA_PLAYER",
+        description = "+Health & +Porma taon-taon! Unlock ang Pro PBA Basketball Player path!"
+    ),
+    ESPORTS_TEAM(
+        label = "Esports / MLBB Varsity Team",
+        unlockedCareerId = "PRO_ESPORTS",
+        description = "+Talino & +Saya taon-taon! Unlock ang Pro Esports Athlete path!"
+    ),
+    BAND_THEATER(
+        label = "School Band & Theater Guild",
+        unlockedCareerId = "OPM_ARTISTA",
+        description = "+Porma & +Saya taon-taon! Unlock ang OPM Singer / Artista path!"
+    ),
+    STUDENT_COUNCIL(
+        label = "Supreme Student Council",
+        unlockedCareerId = "BARANGAY_CAPTAIN",
+        description = "+Talino & Leadership! Mas mabilis umakyat sa Barangay & National Politics!"
+    );
+
+    companion object {
+        fun fromRaw(raw: String): SchoolClubType = entries.firstOrNull { it.name == raw } ?: NONE
+    }
+}
+
+enum class TravelDestination(
+    val label: String,
+    val costPesos: Long,
+    val requiresPassport: Boolean,
+    val happinessGain: Int,
+    val healthGain: Int,
+    val looksGain: Int,
+    val familyGain: Int,
+    val description: String
+) {
+    BAGUIO_TAGAYTAY(
+        label = "Baguio / Tagaytay Roadtrip",
+        costPesos = 6_500L,
+        requiresPassport = false,
+        happinessGain = 14,
+        healthGain = 6,
+        looksGain = 3,
+        familyGain = 8,
+        description = "Bulalo, strawberry taho, at malamig na simoy ng hangin!"
+    ),
+    BORACAY_SIARGAO(
+        label = "Boracay / Siargao Beach Trip",
+        costPesos = 18_500L,
+        requiresPassport = false,
+        happinessGain = 22,
+        healthGain = 10,
+        looksGain = 8,
+        familyGain = 10,
+        description = "White sand, sunset photos, at surfing — nakakawala ng burnout!"
+    ),
+    JAPAN_KOREA(
+        label = "Japan / Korea / HK Trip",
+        costPesos = 68_000L,
+        requiresPassport = true,
+        happinessGain = 30,
+        healthGain = 12,
+        looksGain = 12,
+        familyGain = 14,
+        description = "Kailangan ng DFA Passport! Cherry blossoms, ramen, at pasalubong!"
+    ),
+    EUROPE_USA(
+        label = "Europe / USA Dream Tour",
+        costPesos = 185_000L,
+        requiresPassport = true,
+        happinessGain = 40,
+        healthGain = 15,
+        looksGain = 16,
+        familyGain = 18,
+        description = "Ultimate travel flex! Eiffel Tower, Times Square, at luxury shopping!"
+    )
+}
+
+enum class PinoyMilestone(
+    val title: String,
+    val subtitle: String
+) {
+    FIRST_MILYONARYO("Self-Made Milyonaryo", "Umabot ng ₱1,000,000+ Net Worth!"),
+    BOARD_PASSER("PRC Board Passer", "Pumasa sa Philippine PRC Board Exam!"),
+    COMPLETE_IDS("Adulting PH Master", "Nakumpleto ang lahat ng 6 Valid IDs!"),
+    PAUPAHAN_TYCOON("Paupahan Landlord", "Nagmamay-ari ng 2+ rental properties!"),
+    PET_LOVER("Fur Parent ng Taon", "Nag-ampon ng alaga na 90+ ang Saya!"),
+    SANA_ALL("Sana All!", "Kasal na may 90+ Pamilya Ties!"),
+    VIRAL_VLOGGER("Pinoy Viral Star", "Umabot ng 100,000+ Vlogger Followers!"),
+    FAME_STAR("Pambansang Idolo", "Naging Pro PBA, Esports Pro, Artista, o Senador!"),
+    GLOBAL_PINOY("Dual Citizen / Global Pinoy", "Nakuha ang PR / Dual Citizenship abroad!"),
+    JAILBREAK_LEGEND("Jailbreak Legend", "Matagumpay na nakatakas sa kulungan!"),
+    MARITES_SURVIVOR("Certified Diskarte", "Nanalo sa Paluwagan o Perya Color Game!"),
+    DYNASTY_LEGACY("Pinoy Dynasty", "Itinuloy ang lahi bilang Anak (Gen 2+)!");
+
+    companion object {
+        fun fromRaw(raw: String): PinoyMilestone? = entries.firstOrNull { it.name == raw }
+    }
+}
+
+data class PinoyExtraState(
+    val ownedIds: Set<ValidIdType> = emptySet(),
+    val vehicle: VehicleTier = VehicleTier.COMMUTE,
+    val mp2BalancePesos: Long = 0L,
+    val digitalBankPesos: Long = 0L,
+    val extraNegosyo: ExtraNegosyoType = ExtraNegosyoType.NONE,
+    val vloggerFollowers: Long = 0L,
+    val jailYearsLeft: Int = 0,
+    val criminalRecordCount: Int = 0,
+    val barangayBlotterCount: Int = 0,
+    val generation: Int = 1,
+    val properties: List<OwnedProperty> = emptyList(),
+    val pet: PetCompanion? = null,
+    val schoolClub: SchoolClubType = SchoolClubType.NONE,
+    val clubYears: Int = 0,
+    val yearsAbroad: Int = 0,
+    val hasDualCitizenship: Boolean = false,
+    val travelsCount: Int = 0,
+    val milestones: Set<PinoyMilestone> = emptySet()
+) {
+    val isInJail: Boolean get() = jailYearsLeft > 0
+    val hasCriminalRecord: Boolean get() = criminalRecordCount > 0
+}
+
 const val REL_META_PREFIX = "__REL_V1__|"
+const val EXT_META_PREFIX = "__EXT_V1__|"
+
+object ExtraStateCodec {
+    private fun cleanToken(raw: String): String =
+        raw.replace(":", "").replace(",", "").replace(";", "").replace("|", "").replace("=", "").trim()
+
+    fun encode(state: PinoyExtraState): String {
+        val ids = state.ownedIds.joinToString(",") { it.name }
+        val props = state.properties.take(12).joinToString(",") { p ->
+            "${cleanToken(p.id)}:${p.type.name}:${p.yearsHeld.coerceIn(0, 60)}"
+        }
+        val petRaw = state.pet?.let { p ->
+            "${p.type.name}:${cleanToken(p.name).take(20)}:${p.age.coerceIn(0, 30)}:${p.happiness.coerceIn(0, 100)}:${p.health.coerceIn(0, 100)}"
+        }.orEmpty()
+        val ms = state.milestones.joinToString(",") { it.name }
+        val parts = listOf(
+            "ids=$ids",
+            "veh=${state.vehicle.name}",
+            "mp2=${state.mp2BalancePesos.coerceAtLeast(0L)}",
+            "dig=${state.digitalBankPesos.coerceAtLeast(0L)}",
+            "neg=${state.extraNegosyo.name}",
+            "fol=${state.vloggerFollowers.coerceAtLeast(0L)}",
+            "jail=${state.jailYearsLeft.coerceAtLeast(0)}",
+            "crim=${state.criminalRecordCount.coerceAtLeast(0)}",
+            "blot=${state.barangayBlotterCount.coerceAtLeast(0)}",
+            "gen=${state.generation.coerceAtLeast(1)}",
+            "props=$props",
+            "pet=$petRaw",
+            "club=${state.schoolClub.name}",
+            "clubY=${state.clubYears.coerceAtLeast(0)}",
+            "abroadY=${state.yearsAbroad.coerceAtLeast(0)}",
+            "dual=${if (state.hasDualCitizenship) 1 else 0}",
+            "trav=${state.travelsCount.coerceAtLeast(0)}",
+            "ms=$ms"
+        )
+        return "$EXT_META_PREFIX${parts.joinToString(";")}"
+    }
+
+    fun decode(raw: String): PinoyExtraState {
+        if (!raw.startsWith(EXT_META_PREFIX)) return PinoyExtraState()
+        val map = raw.removePrefix(EXT_META_PREFIX)
+            .split(";")
+            .mapNotNull { token ->
+                val idx = token.indexOf('=')
+                if (idx <= 0) null else token.substring(0, idx) to token.substring(idx + 1)
+            }
+            .toMap()
+
+        val ownedIds = map["ids"].orEmpty()
+            .split(",")
+            .filter { it.isNotBlank() }
+            .mapNotNull { ValidIdType.fromRaw(it) }
+            .toSet()
+
+        val properties = map["props"].orEmpty()
+            .split(",")
+            .filter { it.isNotBlank() }
+            .mapIndexedNotNull { idx, item ->
+                val segs = item.split(":")
+                if (segs.size < 3) return@mapIndexedNotNull null
+                val type = RealEstateType.fromRaw(segs[1]) ?: return@mapIndexedNotNull null
+                OwnedProperty(
+                    id = segs[0].ifBlank { "prop_$idx" },
+                    type = type,
+                    yearsHeld = segs[2].toIntOrNull()?.coerceIn(0, 60) ?: 0
+                )
+            }
+
+        val pet = map["pet"].orEmpty().takeIf { it.isNotBlank() }?.let { rawPet ->
+            val segs = rawPet.split(":")
+            val type = segs.getOrNull(0)?.let { PetType.fromRaw(it) } ?: return@let null
+            PetCompanion(
+                type = type,
+                name = segs.getOrNull(1).orEmpty().ifBlank { type.defaultNames.first() },
+                age = segs.getOrNull(2)?.toIntOrNull()?.coerceIn(0, 30) ?: 1,
+                happiness = segs.getOrNull(3)?.toIntOrNull()?.coerceIn(0, 100) ?: 85,
+                health = segs.getOrNull(4)?.toIntOrNull()?.coerceIn(0, 100) ?: 90
+            )
+        }
+
+        val milestones = map["ms"].orEmpty()
+            .split(",")
+            .filter { it.isNotBlank() }
+            .mapNotNull { PinoyMilestone.fromRaw(it) }
+            .toSet()
+
+        return PinoyExtraState(
+            ownedIds = ownedIds,
+            vehicle = VehicleTier.fromRaw(map["veh"].orEmpty()),
+            mp2BalancePesos = map["mp2"]?.toLongOrNull()?.coerceAtLeast(0L) ?: 0L,
+            digitalBankPesos = map["dig"]?.toLongOrNull()?.coerceAtLeast(0L) ?: 0L,
+            extraNegosyo = ExtraNegosyoType.fromRaw(map["neg"].orEmpty()),
+            vloggerFollowers = map["fol"]?.toLongOrNull()?.coerceAtLeast(0L) ?: 0L,
+            jailYearsLeft = map["jail"]?.toIntOrNull()?.coerceAtLeast(0) ?: 0,
+            criminalRecordCount = map["crim"]?.toIntOrNull()?.coerceAtLeast(0) ?: 0,
+            barangayBlotterCount = map["blot"]?.toIntOrNull()?.coerceAtLeast(0) ?: 0,
+            generation = map["gen"]?.toIntOrNull()?.coerceAtLeast(1) ?: 1,
+            properties = properties,
+            pet = pet,
+            schoolClub = SchoolClubType.fromRaw(map["club"].orEmpty()),
+            clubYears = map["clubY"]?.toIntOrNull()?.coerceAtLeast(0) ?: 0,
+            yearsAbroad = map["abroadY"]?.toIntOrNull()?.coerceAtLeast(0) ?: 0,
+            hasDualCitizenship = map["dual"] == "1",
+            travelsCount = map["trav"]?.toIntOrNull()?.coerceAtLeast(0) ?: 0,
+            milestones = milestones
+        )
+    }
+}
 
 object RelationshipCodec {
     private fun sanitize(text: String): String =
@@ -375,10 +886,14 @@ data class MonthlyBillsBreakdown(
     val wifiPesos: Long,
     val foodAndCommutePesos: Long,
     val padalaPesos: Long,
-    val loan56MonthlyPesos: Long
+    val loan56MonthlyPesos: Long,
+    val vehicleMonthlyPesos: Long = 0L,
+    val mandatoryDeductionsPesos: Long = 0L
 ) {
     val totalPesos: Long
-        get() = rentPesos + meralcoPesos + waterPesos + wifiPesos + foodAndCommutePesos + padalaPesos + loan56MonthlyPesos
+        get() = rentPesos + meralcoPesos + waterPesos + wifiPesos +
+            foodAndCommutePesos + padalaPesos + loan56MonthlyPesos +
+            vehicleMonthlyPesos + mandatoryDeductionsPesos
 }
 
 data class EventChoice(
@@ -459,6 +974,48 @@ data class SavedLife(
     fun school(): SchoolType = SchoolType.fromRaw(schoolType)
     fun familyBackground(): FamilyTier = FamilyTier.fromRaw(familyTier)
 
+    fun extraState(): PinoyExtraState {
+        val raw = journalEntries.lastOrNull { it.startsWith(EXT_META_PREFIX) } ?: return PinoyExtraState()
+        return ExtraStateCodec.decode(raw)
+    }
+
+    fun isFormalPhilippineEmployee(): Boolean {
+        if (monthlySalaryPesos <= 0L || workingAbroad || extraState().isInJail) return false
+        return careerId !in setOf("FULLTIME_NEGOSYO", "CONTENT_CREATOR", "DELIVERY_RIDER")
+    }
+
+    fun mandatoryPayrollDeductions(): MandatoryDeductions {
+        if (!isFormalPhilippineEmployee()) return MandatoryDeductions()
+        val salary = monthlySalaryPesos
+        val sss = (salary * 0.045).toLong().coerceIn(225L, 1_350L)
+        val philHealth = (salary * 0.025).toLong().coerceIn(250L, 2_500L)
+        val pagIbig = 200L
+        val taxable = (salary - sss - philHealth - pagIbig).coerceAtLeast(0L)
+        // Philippine TRAIN Law monthly withholding tax brackets
+        val tax = when {
+            taxable <= 20_833L -> 0L
+            taxable <= 33_333L -> ((taxable - 20_833L) * 0.15).toLong()
+            taxable <= 66_667L -> 1_875L + ((taxable - 33_333L) * 0.20).toLong()
+            else -> 8_541L + ((taxable - 66_667L) * 0.25).toLong()
+        }
+        return MandatoryDeductions(
+            sssPesos = sss,
+            philHealthPesos = philHealth,
+            pagIbigPesos = pagIbig,
+            withholdingTaxPesos = tax
+        )
+    }
+
+    fun sssPensionMonthly(): Long {
+        val extra = extraState()
+        return if (age >= 60L && !extra.isInJail && ValidIdType.SSS in extra.ownedIds) 8_500L else 0L
+    }
+
+    fun deliveryVehicleBonus(): Long {
+        val extra = extraState()
+        return if (!extra.isInJail && careerId == "DELIVERY_RIDER" && extra.vehicle == VehicleTier.SCOOTER) 6_000L else 0L
+    }
+
     fun sariSariMonthlyIncome(): Long = when (sariSariLevel.toInt()) {
         1 -> 4_500L
         2 -> 9_500L
@@ -468,9 +1025,21 @@ data class SavedLife(
         else -> 0L
     }
 
-    fun totalMonthlyIncome(): Long = monthlySalaryPesos + sariSariMonthlyIncome()
+    fun paupahanMonthlyIncome(): Long =
+        extraState().properties.sumOf { it.type.monthlyRentPesos }
+
+    fun realEstatePortfolioValue(): Long =
+        extraState().properties.sumOf { it.currentValuePesos() }
+
+    fun totalMonthlyIncome(): Long {
+        val extra = extraState()
+        val activeSalary = if (extra.isInJail) 0L else monthlySalaryPesos
+        val negosyoIncome = if (extra.isInJail) (sariSariMonthlyIncome() / 2L) else sariSariMonthlyIncome() + extra.extraNegosyo.monthlyIncomePesos
+        return activeSalary + negosyoIncome + paupahanMonthlyIncome() + deliveryVehicleBonus() + sssPensionMonthly()
+    }
 
     fun monthlyBills(): MonthlyBillsBreakdown {
+        val extra = extraState()
         // Minors (under 18) don't pay full adult household bills yet; parents cover basic home costs
         if (age < 18L) {
             return MonthlyBillsBreakdown(
@@ -483,21 +1052,37 @@ data class SavedLife(
                 loan56MonthlyPesos = 0L
             )
         }
+        val loanMonthly = if (debt56Pesos > 0L) (debt56Pesos / 10L).coerceAtLeast(1_000L) else 0L
+        if (extra.isInJail) {
+            return MonthlyBillsBreakdown(
+                rentPesos = 0L,
+                meralcoPesos = 0L,
+                waterPesos = 0L,
+                wifiPesos = 0L,
+                foodAndCommutePesos = 0L,
+                padalaPesos = 0L,
+                loan56MonthlyPesos = loanMonthly
+            )
+        }
+        val seniorDiscount = if (age >= 60L) 0.80 else 1.0
         val rent = housing().monthlyRentPesos
         val meralco = if (housing() == HousingTier.PARENTS_HOUSE) {
             (electric().monthlyPesos * 0.5).toLong()
         } else {
             electric().monthlyPesos
         }
-        val water = when {
+        val baseWater = when {
             housing() == HousingTier.PARENTS_HOUSE -> 350L
             housing() == HousingTier.BEDSPACE -> 300L
             else -> 650L + (childrenCount * 150L)
         }
+        val water = (baseWater * seniorDiscount).toLong()
         val wifi = wifi().monthlyPesos
-        val foodCommute = 4_200L + (childrenCount * 2_200L) + if (workingAbroad) 3_500L else 0L
+        val baseFood = 4_200L + (childrenCount * 2_200L) + if (workingAbroad) 3_500L else 0L
+        val foodCommute = (baseFood * seniorDiscount).toLong()
         val padala = if (parentsAlive) padala().monthlyPesos else 0L
-        val loanMonthly = if (debt56Pesos > 0L) (debt56Pesos / 10L).coerceAtLeast(1_000L) else 0L
+        val vehicleCost = extra.vehicle.monthlyCostPesos
+        val payrollDed = mandatoryPayrollDeductions().totalPesos
         return MonthlyBillsBreakdown(
             rentPesos = rent,
             meralcoPesos = meralco,
@@ -505,20 +1090,27 @@ data class SavedLife(
             wifiPesos = wifi,
             foodAndCommutePesos = foodCommute,
             padalaPesos = padala,
-            loan56MonthlyPesos = loanMonthly
+            loan56MonthlyPesos = loanMonthly,
+            vehicleMonthlyPesos = vehicleCost,
+            mandatoryDeductionsPesos = payrollDed
         )
     }
 
     fun netMonthlyCashflow(): Long = totalMonthlyIncome() - monthlyBills().totalPesos
 
     fun netWorthPesos(): Long {
+        val extra = extraState()
         val houseEquity = if (housing() == HousingTier.OWN_HOUSE) 850_000L else 0L
         val storeValue = sariSariLevel * 45_000L
-        return (cashPesos + houseEquity + storeValue - debt56Pesos - unpaidBillsPesos)
+        val investments = extra.mp2BalancePesos + extra.digitalBankPesos
+        val assets = extra.vehicle.resaleValuePesos() + extra.extraNegosyo.assetValuePesos() + realEstatePortfolioValue()
+        return (cashPesos + houseEquity + storeValue + investments + assets - debt56Pesos - unpaidBillsPesos)
             .coerceIn(-50_000_000L, 999_999_999L)
     }
 
-    fun visibleJournalRaw(): List<String> = journalEntries.filterNot { it.startsWith(REL_META_PREFIX) }
+    fun visibleJournalRaw(): List<String> = journalEntries.filterNot {
+        it.startsWith(REL_META_PREFIX) || it.startsWith(EXT_META_PREFIX)
+    }
 
     fun parsedJournal(): List<JournalEntry> = visibleJournalRaw().map { JournalEntry.decode(it) }
 
@@ -530,17 +1122,47 @@ data class SavedLife(
     }
 
     fun appendJournal(vararg newEntries: String): List<String> {
-        val meta = journalEntries.lastOrNull { it.startsWith(REL_META_PREFIX) }
-        val visible = (visibleJournalRaw() + newEntries.toList()).takeLast(100)
-        return if (meta != null) visible + meta else visible
+        val relMeta = journalEntries.lastOrNull { it.startsWith(REL_META_PREFIX) }
+        val extMeta = journalEntries.lastOrNull { it.startsWith(EXT_META_PREFIX) }
+        val visible = (visibleJournalRaw() + newEntries.toList()).takeLast(95)
+        return buildList {
+            addAll(visible)
+            if (relMeta != null) add(relMeta)
+            if (extMeta != null) add(extMeta)
+        }
     }
 
     fun withJournalAndRelationships(
         visibleEntries: List<String>,
-        relationships: List<PersonRelationship>
+        relationships: List<PersonRelationship>,
+        extraOverride: PinoyExtraState? = null
     ): List<String> {
-        val visible = visibleEntries.filterNot { it.startsWith(REL_META_PREFIX) }.takeLast(100)
-        return visible + RelationshipCodec.encode(relationships)
+        val visible = visibleEntries
+            .filterNot { it.startsWith(REL_META_PREFIX) || it.startsWith(EXT_META_PREFIX) }
+            .takeLast(95)
+        val extMeta = if (extraOverride != null) {
+            ExtraStateCodec.encode(extraOverride)
+        } else {
+            journalEntries.lastOrNull { it.startsWith(EXT_META_PREFIX) }
+        }
+        return buildList {
+            addAll(visible)
+            add(RelationshipCodec.encode(relationships))
+            if (extMeta != null) add(extMeta)
+        }
+    }
+
+    fun withExtraState(
+        extra: PinoyExtraState,
+        vararg newEntries: String
+    ): List<String> {
+        val relMeta = journalEntries.lastOrNull { it.startsWith(REL_META_PREFIX) }
+        val visible = (visibleJournalRaw() + newEntries.toList()).takeLast(95)
+        return buildList {
+            addAll(visible)
+            if (relMeta != null) add(relMeta)
+            add(ExtraStateCodec.encode(extra))
+        }
     }
 
     fun toCreateMap(ownerUid: String): Map<String, Any> = mapOf(

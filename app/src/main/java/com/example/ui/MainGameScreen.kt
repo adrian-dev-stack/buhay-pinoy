@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.LocalHospital
 import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -73,15 +74,20 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.R
 import com.example.data.AiEventRepository
 import com.example.data.CloudSaveRepository
+import com.example.engine.PinoyRelationshipEngine
 import com.example.model.GameTab
 import com.example.model.LifeLegacy
+import com.example.model.RelationshipRole
 import com.example.model.SavedLife
 import com.example.ui.auth.signOutUser
+import com.example.ui.components.ArrestTrialDialog
 import com.example.ui.components.CharacterHeaderCard
 import com.example.ui.components.CloudHubBottomSheet
 import com.example.ui.components.DeathLegacyDialog
+import com.example.ui.components.DoctorClinicBottomSheet
 import com.example.ui.components.LifeEventDialog
 import com.example.ui.components.NewLifeDialog
+import com.example.ui.components.QuizChallengeDialog
 import com.example.ui.components.VitalStatsStrip
 import com.example.ui.tabs.BillsBankTab
 import com.example.ui.tabs.CareerEduTab
@@ -132,9 +138,12 @@ fun MainGameScreen(
     val errorBanner by viewModel.errorBanner.collectAsStateWithLifecycle()
     val deathLegacy by viewModel.deathLegacyPreview.collectAsStateWithLifecycle()
     val datingCandidates by viewModel.datingCandidates.collectAsStateWithLifecycle()
+    val activeQuiz by viewModel.activeQuiz.collectAsStateWithLifecycle()
+    val pendingArrest by viewModel.pendingArrest.collectAsStateWithLifecycle()
 
     var showNewLifeDialog by remember { mutableStateOf(false) }
     var showCloudHubSheet by remember { mutableStateOf(false) }
+    var showDoctorSheet by remember { mutableStateOf(false) }
 
     val savedLives: List<SavedLife> = (livesState as? CloudDataState.Success)?.data ?: emptyList()
     val legacies: List<LifeLegacy> = (legaciesState as? CloudDataState.Success)?.data ?: emptyList()
@@ -169,6 +178,18 @@ fun MainGameScreen(
                     }
                 },
                 actions = {
+                    if (activeLife?.alive == true) {
+                        IconButton(
+                            onClick = { showDoctorSheet = true },
+                            modifier = Modifier.testTag("top_doctor_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.LocalHospital,
+                                contentDescription = "Go to Doctor",
+                                tint = if ((activeLife?.health ?: 100L) <= 50L) PinoyRed else PinoyGreen
+                            )
+                        }
+                    }
                     IconButton(
                         onClick = { showCloudHubSheet = true },
                         modifier = Modifier.testTag("open_cloud_hub_button")
@@ -391,6 +412,44 @@ fun MainGameScreen(
                             CharacterHeaderCard(life = life)
                             Spacer(Modifier.height(8.dp))
 
+                            if (life.alive && life.health <= 50L) {
+                                Surface(
+                                    color = PinoyRed.copy(alpha = 0.12f),
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = 8.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.LocalHospital,
+                                            contentDescription = "Low health warning",
+                                            tint = PinoyRed,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            text = "Bumababa ang Health mo (${life.health}/100)! Magpa-doktor na!",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = PinoyRed,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Button(
+                                            onClick = { showDoctorSheet = true },
+                                            colors = ButtonDefaults.buttonColors(containerColor = PinoyRed),
+                                            shape = RoundedCornerShape(10.dp),
+                                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                        ) {
+                                            Text("Doktor", style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
+                                }
+                            }
+
                             // Secondary toggle pill when in Pamilya / Diskarte tab
                             if (selectedTab == GameTab.FAMILY || selectedTab == GameTab.HUSTLE) {
                                 Row(
@@ -448,7 +507,15 @@ fun MainGameScreen(
                                         onSelectPadala = viewModel::setPadala,
                                         onPayUnpaidBills = viewModel::payUnpaidBills,
                                         onBorrow56 = viewModel::borrow56,
-                                        onRepay56 = viewModel::repay56
+                                        onRepay56 = viewModel::repay56,
+                                        onAcquireValidId = viewModel::acquireValidId,
+                                        onSelectVehicle = viewModel::selectVehicle,
+                                        onDepositMp2 = viewModel::depositMp2,
+                                        onWithdrawMp2 = viewModel::withdrawMp2,
+                                        onDepositDigitalBank = viewModel::depositDigitalBank,
+                                        onWithdrawDigitalBank = viewModel::withdrawDigitalBank,
+                                        onBuyProperty = viewModel::buyProperty,
+                                        onSellProperty = viewModel::sellProperty
                                     )
 
                                     GameTab.CAREER -> CareerEduTab(
@@ -457,6 +524,7 @@ fun MainGameScreen(
                                         onEnrollCollege = viewModel::enrollCollege,
                                         onEnrollTesda = viewModel::enrollTesda,
                                         onTakePrcBoardExam = viewModel::takePrcBoardExam,
+                                        onJoinSchoolClub = viewModel::joinSchoolClub,
                                         onApplyCareer = viewModel::applyCareer,
                                         onWorkHarder = viewModel::workHarderAndAskRaise,
                                         onUpgradeSariSari = viewModel::upgradeSariSariStore
@@ -469,16 +537,29 @@ fun MainGameScreen(
                                         onMakeNewFriend = viewModel::makeNewFriend,
                                         onSpendTimeWithFamily = viewModel::spendTimeWithFamily,
                                         onSendExtraPadala = viewModel::sendExtraPadala,
-                                        onHostFiesta = viewModel::hostFiesta
+                                        onHostFiesta = viewModel::hostFiesta,
+                                        onAdoptPet = viewModel::adoptPet,
+                                        onCareForPet = viewModel::careForPet
                                     )
 
                                     GameTab.HUSTLE -> HustleTab(
                                         life = life,
+                                        onOpenDoctorClinic = { showDoctorSheet = true },
                                         onLiveOnlineSelling = viewModel::liveOnlineSelling,
+                                        onPostVlog = viewModel::postVlog,
+                                        onJoinPaluwagan = viewModel::joinPaluwagan,
+                                        onOpenExtraNegosyo = viewModel::openExtraNegosyo,
                                         onPlayPeryaColorGame = viewModel::playPeryaColorGame,
                                         onBuyLotto = viewModel::buyLotto658,
                                         onGymCheckup = viewModel::gymAndCheckup,
                                         onUkayGlowUp = viewModel::ukayGlowUp,
+                                        onGoOnTravel = viewModel::goOnTravel,
+                                        onApplyDualCitizenship = viewModel::applyDualCitizenship,
+                                        onCommitCrime = viewModel::commitCrime,
+                                        onJailWorkout = viewModel::jailWorkout,
+                                        onJailStudy = viewModel::jailStudy,
+                                        onApplyParole = viewModel::applyParole,
+                                        onAttemptJailEscape = viewModel::attemptJailEscape,
                                         onTriggerAiTwist = {
                                             viewModel.selectTab(GameTab.LIFE)
                                             viewModel.triggerAiPlotTwistNow()
@@ -527,15 +608,53 @@ fun MainGameScreen(
         )
     }
 
-    // End of Life Legacy Ribbon Dialog
+    // End of Life Legacy Ribbon & Multi-Gen Continue as Anak Dialog
     deathLegacy?.let { leg ->
+        val livingChildren = activeLife?.let { life ->
+            PinoyRelationshipEngine.resolveRelationships(life)
+                .filter { it.role == RelationshipRole.CHILD && it.alive }
+        } ?: emptyList()
         DeathLegacyDialog(
             legacy = leg,
+            livingChildren = livingChildren,
+            onContinueAsChild = viewModel::continueAsChild,
             onArchive = {
                 viewModel.archiveFinishedLifeAndClose()
             },
             onDismiss = viewModel::dismissDeathPreview
         )
+    }
+
+    pendingArrest?.let { arrest ->
+        ArrestTrialDialog(
+            arrest = arrest,
+            currentCash = activeLife?.cashPesos ?: 0L,
+            onPayBail = viewModel::payBailForArrest,
+            onDefendPrivateLawyer = { viewModel.defendArrestInCourt(withPrivateLawyer = true) },
+            onDefendPao = { viewModel.defendArrestInCourt(withPrivateLawyer = false) },
+            onPleadGuilty = viewModel::pleadGuiltyForArrest
+        )
+    }
+
+    activeQuiz?.let { quiz ->
+        QuizChallengeDialog(
+            quiz = quiz,
+            onSubmitResult = viewModel::submitQuizResult,
+            onCancel = viewModel::cancelQuiz
+        )
+    }
+
+    if (showDoctorSheet) {
+        val current = activeLife
+        if (current != null) {
+            DoctorClinicBottomSheet(
+                life = current,
+                onSelectOption = { opt ->
+                    viewModel.visitDoctor(opt)
+                },
+                onDismiss = { showDoctorSheet = false }
+            )
+        }
     }
 
     if (datingCandidates.isNotEmpty()) {

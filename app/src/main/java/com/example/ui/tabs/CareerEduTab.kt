@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Badge
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.FlightTakeoff
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Storefront
@@ -47,12 +48,14 @@ import com.example.engine.DegreeOption
 import com.example.engine.PinoyCatalog
 import com.example.model.EducationLevel
 import com.example.model.SavedLife
+import com.example.model.SchoolClubType
 import com.example.model.formatPesos
 import com.example.ui.theme.FiestaRoyalBlue
 import com.example.ui.theme.ManilaSunGold
 import com.example.ui.theme.PesoMonoStyle
 import com.example.ui.theme.PinoyAmber
 import com.example.ui.theme.PinoyGreen
+import com.example.ui.theme.PinoyPurple
 import com.example.ui.theme.TropicalTeal
 
 @Composable
@@ -62,10 +65,12 @@ fun CareerEduTab(
     onEnrollCollege: (DegreeOption, Boolean) -> Unit,
     onEnrollTesda: () -> Unit,
     onTakePrcBoardExam: () -> Unit,
+    onJoinSchoolClub: (SchoolClubType) -> Unit,
     onApplyCareer: (CareerOption) -> Unit,
     onWorkHarder: () -> Unit,
     onUpgradeSariSari: () -> Unit
 ) {
+    val extra = life.extraState()
     var selectedDegree by remember { mutableStateOf(PinoyCatalog.degrees.first()) }
     var showCollegePicker by remember { mutableStateOf(false) }
 
@@ -153,7 +158,7 @@ fun CareerEduTab(
                                         onClick = { selectedDegree = deg },
                                         label = {
                                             Text(
-                                                if (deg.hasPrcBoard) "${deg.name} (May PRC Board)" else deg.name,
+                                                if (deg.hasPrcBoard) "${deg.name} (May PRC Board)" else "${deg.name} (Walang PRC Board)",
                                                 style = MaterialTheme.typography.labelMedium
                                             )
                                         },
@@ -199,22 +204,112 @@ fun CareerEduTab(
                     }
 
                     if (life.education() == EducationLevel.GRADUATE && !life.prcLicensed) {
-                        Button(
-                            onClick = onTakePrcBoardExam,
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = ManilaSunGold),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp)
-                                .testTag("take_prc_exam_button")
-                        ) {
-                            Icon(Icons.Filled.Badge, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                "Mag-PRC Board Exam (₱8,000 Review)",
-                                color = MaterialTheme.colorScheme.onSurface,
-                                fontWeight = FontWeight.Bold
-                            )
+                        if (PinoyCatalog.degreeHasPrcBoard(life.degree)) {
+                            Button(
+                                onClick = onTakePrcBoardExam,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = ManilaSunGold),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("take_prc_exam_button")
+                            ) {
+                                Icon(Icons.Filled.Badge, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    "Mag-PRC Board Exam (₱8,000 Review)",
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        } else if (life.degree != "NONE") {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = TropicalTeal.copy(alpha = 0.12f),
+                                border = BorderStroke(1.dp, TropicalTeal.copy(alpha = 0.3f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = "Non-Board Course (${life.degree}) — Walang PRC Board Exam sa Pilipinas. Diretso ka na mag-apply sa Job Board!",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(12.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // School Orgs, Barkada & UAAP/NCAA Varsity Card
+        if (life.age in 12L..23L || extra.schoolClub != SchoolClubType.NONE) {
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, PinoyPurple.copy(alpha = 0.4f))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.EmojiEvents, contentDescription = "School Varsity & Orgs", tint = PinoyPurple)
+                            Spacer(Modifier.width(8.dp))
+                            Column {
+                                Text("School Orgs & UAAP / NCAA Varsity", style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    text = if (extra.schoolClub != SchoolClubType.NONE) {
+                                        "Org Mo: ${extra.schoolClub.label} (${extra.clubYears} yr${if (extra.clubYears != 1) "s" else ""})"
+                                    } else {
+                                        "Sumali habang edad 12–23 para i-unlock ang Pro PBA, Esports, Artista, o Politics!"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        if (life.age in 12L..23L) {
+                            SchoolClubType.entries.filter { it != SchoolClubType.NONE }.forEach { club ->
+                                val joined = extra.schoolClub == club
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = if (joined) PinoyPurple.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant,
+                                    border = if (joined) BorderStroke(1.dp, PinoyPurple.copy(alpha = 0.45f)) else null
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(club.label, style = MaterialTheme.typography.titleSmall)
+                                            Text(
+                                                text = club.description,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Spacer(Modifier.width(8.dp))
+                                        Button(
+                                            onClick = { onJoinSchoolClub(club) },
+                                            enabled = !joined && !extra.isInJail,
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = if (joined) PinoyGreen else PinoyPurple
+                                            ),
+                                            shape = RoundedCornerShape(10.dp),
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                            modifier = Modifier.testTag("join_club_${club.name.lowercase()}")
+                                        ) {
+                                            Text(if (joined) "Member" else "Sali", style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -307,10 +402,10 @@ fun CareerEduTab(
             }
         }
 
-        // Pinoy Job Board (BPO, OFW, Corporate, Licensed, Local)
+        // Pinoy Job Board (Fame, Politics, BPO, OFW, Corporate, Licensed, Local)
         item {
             Text(
-                text = "Pinoy Job Board (BPO, OFW, Corporate & Local)",
+                text = "Pinoy Job Board (Fame, Politics, BPO, OFW & Local)",
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(top = 4.dp)
             )
@@ -384,7 +479,12 @@ fun CareerEduTab(
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.testTag("apply_career_${career.id}")
                         ) {
-                            Text(if (isCurrent) "Current Job" else "Apply")
+                            val label = when {
+                                isCurrent -> "Current Job"
+                                PinoyCatalog.careerRequiresInterview(career) -> "Apply (Interview)"
+                                else -> "Apply"
+                            }
+                            Text(label)
                         }
                     }
                 }

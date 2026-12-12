@@ -2,6 +2,8 @@ package com.example.engine
 
 import com.example.model.EducationLevel
 import com.example.model.SavedLife
+import com.example.model.SchoolClubType
+import com.example.model.ValidIdType
 
 data class CareerOption(
     val id: String,
@@ -228,6 +230,38 @@ object PinoyCatalog {
             description = "Lingkod-bayan sa barangay hall — bida sa fiesta at projects!"
         ),
         CareerOption(
+            id = "BARANGAY_CAPTAIN",
+            title = "Barangay Captain (Kapitan)",
+            category = "Public",
+            monthlySalaryPesos = 48_000L,
+            minAge = 25,
+            minSmarts = 58,
+            placementCostPesos = 25_000L,
+            description = "Punong Barangay! Ikaw ang boss sa barangay hall at Lupong Tagapamayapa!"
+        ),
+        CareerOption(
+            id = "CITY_MAYOR",
+            title = "City Mayor",
+            category = "Public",
+            monthlySalaryPesos = 135_000L,
+            minAge = 30,
+            minSmarts = 70,
+            requiresCollege = true,
+            placementCostPesos = 120_000L,
+            description = "Ikaw na ang nag-a-announce ng 'Walang Pasok!' sa buong lungsod!"
+        ),
+        CareerOption(
+            id = "SENATOR",
+            title = "Senador ng Pilipinas",
+            category = "Public",
+            monthlySalaryPesos = 275_000L,
+            minAge = 35,
+            minSmarts = 78,
+            requiresCollege = true,
+            placementCostPesos = 400_000L,
+            description = "National politics! Gumawa ng batas at mag-debate sa Senado!"
+        ),
+        CareerOption(
             id = "OFW_SEAFARER",
             title = "OFW — Seafarer / Cruise Crew",
             category = "OFW",
@@ -240,6 +274,33 @@ object PinoyCatalog {
             description = "Sakay ng barko libot ang mundo — dolyar ang padala sa pamilya!"
         ),
         CareerOption(
+            id = "PRO_PBA_PLAYER",
+            title = "Pro PBA Basketball Player",
+            category = "Fame",
+            monthlySalaryPesos = 220_000L,
+            minAge = 19,
+            minSmarts = 40,
+            description = "Drafted sa PBA! Unlock via UAAP/NCAA Basketball Varsity o Health 85+ & Porma 75+!"
+        ),
+        CareerOption(
+            id = "PRO_ESPORTS",
+            title = "Pro Esports Athlete (MLBB / Valo)",
+            category = "Fame",
+            monthlySalaryPesos = 145_000L,
+            minAge = 17,
+            minSmarts = 65,
+            description = "MPL / International tournament prize pools! Unlock via Esports Varsity o Talino 85+!"
+        ),
+        CareerOption(
+            id = "OPM_ARTISTA",
+            title = "OPM Singer / Teleserye Artista",
+            category = "Fame",
+            monthlySalaryPesos = 260_000L,
+            minAge = 18,
+            minSmarts = 45,
+            description = "Primetime bida & Araneta concert! Unlock via Band/Theater Guild, Porma 85+, o 50k+ Followers!"
+        ),
+        CareerOption(
             id = "FULLTIME_NEGOSYO",
             title = "Sari-Sari Store Owner",
             category = "Negosyo",
@@ -249,9 +310,35 @@ object PinoyCatalog {
         )
     )
 
+    fun degreeOptionFor(degreeName: String): DegreeOption? =
+        degrees.firstOrNull { it.name.equals(degreeName, ignoreCase = true) }
+
+    fun degreeHasPrcBoard(degreeName: String): Boolean =
+        degreeOptionFor(degreeName)?.hasPrcBoard == true
+
+    fun careerById(careerId: String): CareerOption? =
+        careers.firstOrNull { it.id == careerId }
+
+    fun careerRequiresInterview(career: CareerOption): Boolean =
+        career.id !in setOf("FAST_FOOD", "DELIVERY_RIDER", "FULLTIME_NEGOSYO")
+
     fun eligibilityMessage(life: SavedLife, career: CareerOption): String? {
-        if (life.age < career.minAge) return "Kailangan edad ${career.minAge}+"
-        if (life.smarts < career.minSmarts) return "Kailangan Talino ${career.minSmarts}+"
+        val extra = life.extraState()
+        if (extra.isInJail) return "Nakakulong ka pa (${extra.jailYearsLeft} yrs left)"
+        val studentLeaderPerk = extra.schoolClub == SchoolClubType.STUDENT_COUNCIL && career.category == "Public"
+        val effectiveMinAge = if (studentLeaderPerk) (career.minAge - 3).coerceAtLeast(18) else career.minAge
+        val effectiveMinSmarts = if (studentLeaderPerk) (career.minSmarts - 5).coerceAtLeast(35) else career.minSmarts
+        if (life.age < effectiveMinAge) return "Kailangan edad $effectiveMinAge+"
+        if (life.smarts < effectiveMinSmarts) return "Kailangan Talino $effectiveMinSmarts+"
+        if (career.id == "PRO_PBA_PLAYER" && extra.schoolClub != SchoolClubType.BASKETBALL_VARSITY && (life.health < 85L || life.looks < 75L)) {
+            return "Kailangan Basketball Varsity o Health 85+ & Porma 75+"
+        }
+        if (career.id == "PRO_ESPORTS" && extra.schoolClub != SchoolClubType.ESPORTS_TEAM && life.smarts < 85L) {
+            return "Kailangan Esports Varsity o Talino 85+"
+        }
+        if (career.id == "OPM_ARTISTA" && extra.schoolClub != SchoolClubType.BAND_THEATER && life.looks < 85L && extra.vloggerFollowers < 50_000L) {
+            return "Kailangan Band/Theater Guild, Porma 85+, o 50k+ Followers"
+        }
         if (career.requiresCollege && life.education() != EducationLevel.GRADUATE) {
             return "Kailangan College Graduate"
         }
@@ -264,8 +351,14 @@ object PinoyCatalog {
         if (career.requiredDegree != null && life.degree != career.requiredDegree) {
             return "Para sa ${career.requiredDegree} grads"
         }
+        if (career.isOfw && ValidIdType.PASSPORT !in extra.ownedIds) {
+            return "Kailangan ng DFA Passport (sa Bayarin tab)"
+        }
+        if (extra.hasCriminalRecord && career.category in setOf("Corporate", "Licensed", "OFW", "Public")) {
+            return "May hit sa NBI Clearance (Criminal Record)"
+        }
         if (career.placementCostPesos > 0L && life.cashPesos < career.placementCostPesos) {
-            return "Kailangan ₱${career.placementCostPesos} pang-placement/docs"
+            return "Kailangan ₱${career.placementCostPesos} pang-placement/campaign"
         }
         if (career.id == "FULLTIME_NEGOSYO" && life.sariSariLevel < 1L) {
             return "Magtayo muna ng Sari-Sari Store"

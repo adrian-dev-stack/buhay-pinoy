@@ -40,10 +40,14 @@ import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.Diversity3
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.Flight
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.HeartBroken
 import androidx.compose.material.icons.filled.LocalFlorist
+import androidx.compose.material.icons.filled.LocalHospital
 import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.Pets
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.filled.Videocam
@@ -79,12 +83,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.example.engine.PinoyRelationshipEngine
+import com.example.model.CrimeOption
 import com.example.model.DatingCandidate
+import com.example.model.ExtraNegosyoType
 import com.example.model.PersonRelationship
+import com.example.model.PetType
 import com.example.model.RelationshipAction
 import com.example.model.RelationshipRole
 import com.example.model.RelationshipSection
 import com.example.model.SavedLife
+import com.example.model.TravelDestination
+import com.example.model.ValidIdType
 import com.example.model.formatPesos
 import com.example.ui.theme.FiestaRoyalBlue
 import com.example.ui.theme.JeepneyCrimson
@@ -105,8 +114,11 @@ fun FamilyTab(
     onMakeNewFriend: () -> Unit,
     onSpendTimeWithFamily: () -> Unit,
     onSendExtraPadala: () -> Unit,
-    onHostFiesta: () -> Unit
+    onHostFiesta: () -> Unit,
+    onAdoptPet: (PetType) -> Unit,
+    onCareForPet: (Boolean) -> Unit
 ) {
+    val extra = life.extraState()
     val people = remember(life.id, life.journalEntries, life.partnerName, life.childrenCount, life.parentsAlive) {
         PinoyRelationshipEngine.resolveRelationships(life)
     }
@@ -240,6 +252,126 @@ fun FamilyTab(
                             Icon(Icons.Filled.Celebration, contentDescription = null, modifier = Modifier.size(15.dp), tint = ManilaSunGoldDark)
                             Spacer(Modifier.width(5.dp))
                             Text("Fiesta ₱12k", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Pinoy Pet Companion Card (Aspin / Puspin / Shih Tzu / Corgi)
+        item(key = "pinoy_pet_card") {
+            val pet = extra.pet
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, PinoyAmber.copy(alpha = 0.45f))
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Pets, contentDescription = "Pinoy Pet", tint = PinoyAmber)
+                        Spacer(Modifier.width(8.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (pet != null) "Alagang Pet: ${pet.name}" else "Mag-Ampon ng Pet (Aspin / Puspin)",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text(
+                                text = if (pet != null) {
+                                    "${pet.type.label} • Edad ${pet.age}" + if (pet.type.guardsHouse) " • Bantay-Bahay" else ""
+                                } else {
+                                    "Loyal na kasama sa bahay! Dagdag Saya taon-taon at bantay laban sa akyat-bahay!"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    if (pet != null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Saya: ${pet.happiness}%", style = MaterialTheme.typography.labelSmall, color = PinoyGreen)
+                                LinearProgressIndicator(
+                                    progress = { pet.happiness / 100f },
+                                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)),
+                                    color = PinoyGreen,
+                                    trackColor = PinoyGreen.copy(alpha = 0.16f),
+                                    strokeCap = StrokeCap.Round
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Health: ${pet.health}%", style = MaterialTheme.typography.labelSmall, color = FiestaRoyalBlue)
+                                LinearProgressIndicator(
+                                    progress = { pet.health / 100f },
+                                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)),
+                                    color = FiestaRoyalBlue,
+                                    trackColor = FiestaRoyalBlue.copy(alpha = 0.16f),
+                                    strokeCap = StrokeCap.Round
+                                )
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = { onCareForPet(false) },
+                                enabled = !extra.isInJail && life.cashPesos >= 150L,
+                                colors = ButtonDefaults.buttonColors(containerColor = PinoyAmber),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Pakain & Lakad ₱150", style = MaterialTheme.typography.labelSmall)
+                            }
+                            OutlinedButton(
+                                onClick = { onCareForPet(true) },
+                                enabled = !extra.isInJail && life.cashPesos >= 1_200L,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Vet Checkup ₱1.2k", style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    } else {
+                        PetType.entries.forEach { petType ->
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(petType.label, style = MaterialTheme.typography.titleSmall)
+                                        Text(
+                                            text = petType.description,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Spacer(Modifier.width(8.dp))
+                                    Button(
+                                        onClick = { onAdoptPet(petType) },
+                                        enabled = !extra.isInJail && life.cashPesos >= petType.adoptionCostPesos,
+                                        colors = ButtonDefaults.buttonColors(containerColor = PinoyAmber),
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                        modifier = Modifier.testTag("adopt_pet_${petType.name.lowercase()}")
+                                    ) {
+                                        Text(formatPesos(petType.adoptionCostPesos), style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -784,13 +916,26 @@ fun DatingFinderDialog(
 @Composable
 fun HustleTab(
     life: SavedLife,
+    onOpenDoctorClinic: () -> Unit,
     onLiveOnlineSelling: () -> Unit,
+    onPostVlog: () -> Unit,
+    onJoinPaluwagan: () -> Unit,
+    onOpenExtraNegosyo: (ExtraNegosyoType) -> Unit,
     onPlayPeryaColorGame: (String) -> Unit,
     onBuyLotto: () -> Unit,
     onGymCheckup: () -> Unit,
     onUkayGlowUp: () -> Unit,
+    onGoOnTravel: (TravelDestination) -> Unit,
+    onApplyDualCitizenship: () -> Unit,
+    onCommitCrime: (CrimeOption) -> Unit,
+    onJailWorkout: () -> Unit,
+    onJailStudy: () -> Unit,
+    onApplyParole: () -> Unit,
+    onAttemptJailEscape: () -> Unit,
     onTriggerAiTwist: () -> Unit
 ) {
+    val extra = life.extraState()
+    val hasPhilHealth = ValidIdType.PHILHEALTH in extra.ownedIds
     val peryaColors = listOf(
         "Pula" to JeepneyCrimson,
         "Asul" to FiestaRoyalBlue,
@@ -805,60 +950,60 @@ fun HustleTab(
         contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item {
-            PinoyActionCard(
-                icon = Icons.Filled.Videocam,
-                tint = JeepneyCrimson,
-                title = "Online Live Selling ('Mine! Mine!')",
-                subtitle = "Mag-live ng pre-loved clothes at snacks! Mas malaki kita kapag may Fiber Wi-Fi.",
-                buttonLabel = "Go Live!",
-                testTag = "live_selling_button",
-                onClick = onLiveOnlineSelling
-            )
-        }
-
-        // Barangay Perya Color Game Mini-Game
-        item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, ManilaSunGold.copy(alpha = 0.45f))
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+        // Jail Mode Control Panel (when currently incarcerated!)
+        if (extra.isInJail) {
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = PinoyRed.copy(alpha = 0.11f)),
+                    border = BorderStroke(1.5.dp, PinoyRed)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.Casino, contentDescription = "Perya Color Game", tint = ManilaSunGoldDark)
-                        Spacer(Modifier.width(10.dp))
-                        Column {
-                            Text("Barangay Perya: Color Game (₱500)", style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                text = "Pumili ng kulay — 1 match +₱500, Double +₱1,000, Triple +₱2,500!",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        peryaColors.forEach { (label, color) ->
-                            Button(
-                                onClick = { onPlayPeryaColorGame(label) },
-                                colors = ButtonDefaults.buttonColors(containerColor = color),
-                                shape = RoundedCornerShape(12.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                                modifier = Modifier.testTag("perya_color_${label.lowercase()}")
-                            ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.Warning, contentDescription = "In Jail", tint = PinoyRed)
+                            Spacer(Modifier.width(8.dp))
+                            Column {
                                 Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = Color.White
+                                    text = "NAKAKULONG (${extra.jailYearsLeft} taon pa)",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = PinoyRed
+                                )
+                                Text(
+                                    text = "Mag-ehersisyo, magbasa, mag-apply ng parole, o sumubok tumakas!",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = onJailWorkout,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Workout", style = MaterialTheme.typography.labelSmall) }
+                            OutlinedButton(
+                                onClick = onJailStudy,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Library", style = MaterialTheme.typography.labelSmall) }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = onApplyParole,
+                                colors = ButtonDefaults.buttonColors(containerColor = TropicalTeal),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Apply Parole", style = MaterialTheme.typography.labelSmall) }
+                            Button(
+                                onClick = onAttemptJailEscape,
+                                colors = ButtonDefaults.buttonColors(containerColor = PinoyRed),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Tumakas (28%)", style = MaterialTheme.typography.labelSmall) }
                         }
                     }
                 }
@@ -867,38 +1012,384 @@ fun HustleTab(
 
         item {
             PinoyActionCard(
-                icon = Icons.Filled.ConfirmationNumber,
-                tint = PinoyAmber,
-                title = "Tumaya sa 6/58 Lotto (₱200)",
-                subtitle = "Baka ikaw na ang susunod na ₱2.5M jackpot winner sa barangay!",
-                buttonLabel = "Taya ₱200",
-                testTag = "buy_lotto_button",
-                onClick = onBuyLotto
+                icon = Icons.Filled.LocalHospital,
+                tint = if (life.health <= 50L) PinoyRed else TropicalTeal,
+                title = "Pumunta sa Doktor / Ospital",
+                subtitle = "Health: ${life.health}/100${if (hasPhilHealth) " • 40% PhilHealth Discount Active!" else " • Libreng Health Center, Clinic, Hospital, at Albularyo!"}",
+                buttonLabel = "Doktor",
+                testTag = "open_doctor_clinic_button",
+                onClick = onOpenDoctorClinic
             )
         }
 
-        item {
-            PinoyActionCard(
-                icon = Icons.Filled.FitnessCenter,
-                tint = PinoyGreen,
-                title = "Gym & Health Check-up (₱1,500)",
-                subtitle = "Alagaan ang katawan para mahaba ang buhay at iwas ospital (+12 Health, +5 Porma).",
-                buttonLabel = "Workout",
-                testTag = "gym_checkup_button",
-                onClick = onGymCheckup
-            )
-        }
+        if (!extra.isInJail) {
+            item {
+                PinoyActionCard(
+                    icon = Icons.Filled.Videocam,
+                    tint = JeepneyCrimson,
+                    title = "Pinoy Vlogger Studio (${extra.vloggerFollowers} followers)",
+                    subtitle = "Mag-upload ng vlog! Lumalaki ang kita sa ads at brand deals habang dumadami followers!",
+                    buttonLabel = "Upload",
+                    testTag = "post_vlog_button",
+                    onClick = onPostVlog
+                )
+            }
 
-        item {
-            PinoyActionCard(
-                icon = Icons.Filled.Checkroom,
-                tint = FiestaRoyalBlue,
-                title = "Ukay-Ukay & Barbero Glow Up (₱1,200)",
-                subtitle = "Budget-friendly OOTD makeover para pogi/ganda points (+11 Porma, +6 Saya).",
-                buttonLabel = "Glow Up",
-                testTag = "ukay_glowup_button",
-                onClick = onUkayGlowUp
-            )
+            item {
+                PinoyActionCard(
+                    icon = Icons.Filled.Videocam,
+                    tint = FiestaRoyalBlue,
+                    title = "Online Live Selling ('Mine! Mine!')",
+                    subtitle = "Mag-live ng pre-loved clothes at snacks! Mas malaki kita kapag may Fiber Wi-Fi.",
+                    buttonLabel = "Go Live!",
+                    testTag = "live_selling_button",
+                    onClick = onLiveOnlineSelling
+                )
+            }
+
+            item {
+                PinoyActionCard(
+                    icon = Icons.Filled.Groups,
+                    tint = ManilaSunGoldDark,
+                    title = "Paluwagan sa Opisina / Kanto (₱5,000)",
+                    subtitle = "78% chance manalo ng ₱9k–₱15k payout — pero 22% chance takbuhin ni Marites!",
+                    buttonLabel = "Sali ₱5k",
+                    testTag = "join_paluwagan_button",
+                    onClick = onJoinPaluwagan
+                )
+            }
+
+            // Dagdag Pinoy Negosyo Card
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, TropicalTeal.copy(alpha = 0.4f))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "Dagdag Pinoy Negosyo (Active: ${extra.extraNegosyo.label})",
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        Text(
+                            text = "Buksan bukod sa Sari-Sari Store para sa malaking buwanang passive income!",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        ExtraNegosyoType.entries.filter { it != ExtraNegosyoType.NONE }.forEach { neg ->
+                            val owned = extra.extraNegosyo == neg
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (owned) PinoyGreen.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(neg.label, style = MaterialTheme.typography.titleSmall)
+                                        Text(
+                                            text = "${neg.description} (+${formatPesos(neg.monthlyIncomePesos)}/mo)",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Spacer(Modifier.width(8.dp))
+                                    Button(
+                                        onClick = { onOpenExtraNegosyo(neg) },
+                                        enabled = !owned && life.age >= 18L && life.cashPesos >= neg.setupCostPesos,
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = if (owned) PinoyGreen else TropicalTeal
+                                        ),
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                    ) {
+                                        Text(
+                                            if (owned) "Bukas" else formatPesos(neg.setupCostPesos),
+                                            style = MaterialTheme.typography.labelSmall
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Barangay Perya Color Game Mini-Game
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, ManilaSunGold.copy(alpha = 0.45f))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.Casino, contentDescription = "Perya Color Game", tint = ManilaSunGoldDark)
+                            Spacer(Modifier.width(10.dp))
+                            Column {
+                                Text("Barangay Perya: Color Game (₱500)", style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    text = "Pumili ng kulay — 1 match +₱500, Double +₱1,000, Triple +₱2,500!",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            peryaColors.forEach { (label, color) ->
+                                Button(
+                                    onClick = { onPlayPeryaColorGame(label) },
+                                    colors = ButtonDefaults.buttonColors(containerColor = color),
+                                    shape = RoundedCornerShape(12.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                    modifier = Modifier.testTag("perya_color_${label.lowercase()}")
+                                ) {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = Color.White
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
+                PinoyActionCard(
+                    icon = Icons.Filled.ConfirmationNumber,
+                    tint = PinoyAmber,
+                    title = "Tumaya sa 6/58 Lotto (₱200)",
+                    subtitle = "Baka ikaw na ang susunod na ₱2.5M jackpot winner sa barangay!",
+                    buttonLabel = "Taya ₱200",
+                    testTag = "buy_lotto_button",
+                    onClick = onBuyLotto
+                )
+            }
+
+            item {
+                PinoyActionCard(
+                    icon = Icons.Filled.FitnessCenter,
+                    tint = PinoyGreen,
+                    title = "Gym & Health Check-up (₱1,500)",
+                    subtitle = "Alagaan ang katawan para mahaba ang buhay at iwas ospital (+12 Health, +5 Porma).",
+                    buttonLabel = "Workout",
+                    testTag = "gym_checkup_button",
+                    onClick = onGymCheckup
+                )
+            }
+
+            item {
+                PinoyActionCard(
+                    icon = Icons.Filled.Checkroom,
+                    tint = FiestaRoyalBlue,
+                    title = "Ukay-Ukay & Barbero Glow Up (₱1,200)",
+                    subtitle = "Budget-friendly OOTD makeover para pogi/ganda points (+11 Porma, +6 Saya).",
+                    buttonLabel = "Glow Up",
+                    testTag = "ukay_glowup_button",
+                    onClick = onUkayGlowUp
+                )
+            }
+
+            // Pinoy Travel, Staycations & OFW Dual Citizenship
+            item {
+                val hasPassport = ValidIdType.PASSPORT in extra.ownedIds
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, FiestaRoyalBlue.copy(alpha = 0.4f))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.Flight, contentDescription = "Travel & Staycation", tint = FiestaRoyalBlue)
+                            Spacer(Modifier.width(8.dp))
+                            Column {
+                                Text("Travel & Bakasyon (${extra.travelsCount} trips)", style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    text = "Tanggal stress at boost ng Saya, Health, Porma, at Pamilya!",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        TravelDestination.entries.forEach { dest ->
+                            val lockedByPassport = dest.requiresPassport && !hasPassport
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(dest.label, style = MaterialTheme.typography.titleSmall)
+                                        Text(
+                                            text = if (lockedByPassport) {
+                                                "Kailangan ng DFA Passport (sa Bayarin tab)!"
+                                            } else {
+                                                dest.description
+                                            },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (lockedByPassport) PinoyRed else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Spacer(Modifier.width(8.dp))
+                                    Button(
+                                        onClick = { onGoOnTravel(dest) },
+                                        enabled = !lockedByPassport && life.cashPesos >= dest.costPesos,
+                                        colors = ButtonDefaults.buttonColors(containerColor = FiestaRoyalBlue),
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                        modifier = Modifier.testTag("travel_${dest.name.lowercase()}")
+                                    ) {
+                                        Text(formatPesos(dest.costPesos), style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                            }
+                        }
+
+                        // OFW PR / Dual Citizenship Migration Path
+                        if (life.workingAbroad || extra.yearsAbroad > 0 || extra.hasDualCitizenship) {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = TropicalTeal.copy(alpha = 0.12f),
+                                border = BorderStroke(1.dp, TropicalTeal.copy(alpha = 0.45f))
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(Icons.Filled.Public, contentDescription = "Dual Citizenship", tint = TropicalTeal)
+                                    Spacer(Modifier.width(10.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = if (extra.hasDualCitizenship) {
+                                                "Dual Citizen / PR Approved!"
+                                            } else {
+                                                "OFW Migration → PR / Dual Citizenship"
+                                            },
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = TropicalTeal
+                                        )
+                                        Text(
+                                            text = if (extra.hasDualCitizenship) {
+                                                "Global Pinoy status unlocked (+25% OFW salary & petition perk)!"
+                                            } else {
+                                                "OFW Tenure: ${extra.yearsAbroad}/5 yrs • Kailangan 5+ yrs abroad, Passport, malinis na NBI & ₱120k."
+                                            },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    if (!extra.hasDualCitizenship) {
+                                        Spacer(Modifier.width(8.dp))
+                                        Button(
+                                            onClick = onApplyDualCitizenship,
+                                            enabled = extra.yearsAbroad >= 5 && hasPassport && !extra.hasCriminalRecord && life.cashPesos >= 120_000L,
+                                            colors = ButtonDefaults.buttonColors(containerColor = TropicalTeal),
+                                            shape = RoundedCornerShape(10.dp),
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                        ) {
+                                            Text("Apply", style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Madilim na Landas (Crime & Vice — 50% Arrest, Bail or Court Defense!)
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = PinoyRed.copy(alpha = 0.07f)),
+                    border = BorderStroke(1.2.dp, PinoyRed.copy(alpha = 0.45f))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.Warning, contentDescription = "Crime", tint = PinoyRed)
+                            Spacer(Modifier.width(8.dp))
+                            Column {
+                                Text(
+                                    text = "Madilim na Landas (Crime & Vice)",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = PinoyRed
+                                )
+                                Text(
+                                    text = "50% chance mahuli ng pulis! Pwede mag-piyansa (bail) o ipagtanggol ang sarili sa korte!",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        CrimeOption.entries.forEach { crime ->
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, PinoyRed.copy(alpha = 0.25f))
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(crime.label, style = MaterialTheme.typography.titleSmall)
+                                        Text(
+                                            text = crime.subtitle,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Spacer(Modifier.width(8.dp))
+                                    Button(
+                                        onClick = { onCommitCrime(crime) },
+                                        enabled = life.age >= 15L,
+                                        colors = ButtonDefaults.buttonColors(containerColor = PinoyRed),
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                        modifier = Modifier.testTag("crime_${crime.name.lowercase()}")
+                                    ) {
+                                        Text("Gawin", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         item {

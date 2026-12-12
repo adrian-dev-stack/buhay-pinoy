@@ -29,13 +29,17 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Casino
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.LocalHospital
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Psychology
+import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.SentimentVerySatisfied
 import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.AlertDialog
@@ -80,14 +84,20 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.R
 import com.example.engine.PinoyCatalog
+import com.example.model.ActiveQuizChallenge
+import com.example.model.DoctorOption
 import com.example.model.EventCategory
 import com.example.model.EventChoice
 import com.example.model.FamilyTier
 import com.example.model.GenderOption
 import com.example.model.LifeEvent
 import com.example.model.LifeLegacy
+import com.example.model.PendingArrest
+import com.example.model.PersonRelationship
+import com.example.model.PinoyMilestone
 import com.example.model.SavedLife
 import com.example.model.StartingAgeStage
+import com.example.model.ValidIdType
 import com.example.model.formatPesos
 import kotlin.math.roundToInt
 import com.example.ui.theme.FiestaRoyalBlue
@@ -222,12 +232,34 @@ fun CharacterHeaderCard(
                 }
             }
 
-            if (life.powerCutActive || life.debt56Pesos > 0L || life.unpaidBillsPesos > 0L) {
+            val extra = life.extraState()
+            if (life.powerCutActive || life.debt56Pesos > 0L || life.unpaidBillsPesos > 0L || extra.isInJail || extra.generation > 1 || extra.hasDualCitizenship) {
                 Spacer(Modifier.height(8.dp))
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
+                    if (extra.isInJail) {
+                        AlertPill(
+                            text = "NAKAKULONG (${extra.jailYearsLeft} yrs)",
+                            bg = PinoyRed.copy(alpha = 0.16f),
+                            fg = PinoyRed
+                        )
+                    }
+                    if (extra.hasDualCitizenship) {
+                        AlertPill(
+                            text = "Dual Citizen",
+                            bg = TropicalTeal.copy(alpha = 0.16f),
+                            fg = TropicalTeal
+                        )
+                    }
+                    if (extra.generation > 1) {
+                        AlertPill(
+                            text = "Gen ${extra.generation}",
+                            bg = FiestaRoyalBlue.copy(alpha = 0.14f),
+                            fg = FiestaRoyalBlue
+                        )
+                    }
                     if (life.powerCutActive) {
                         AlertPill(
                             text = "NAPUTULAN NG MERALCO!",
@@ -654,6 +686,8 @@ fun NewLifeDialog(
 @Composable
 fun DeathLegacyDialog(
     legacy: LifeLegacy,
+    livingChildren: List<PersonRelationship> = emptyList(),
+    onContinueAsChild: (PersonRelationship) -> Unit = {},
     onArchive: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -682,7 +716,10 @@ fun DeathLegacyDialog(
             }
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Text(legacy.causeOfDeath, style = MaterialTheme.typography.bodyMedium)
                 Text(
                     text = legacy.ribbonSubtitle,
@@ -709,6 +746,41 @@ fun DeathLegacyDialog(
                         )
                         legacy.highlights.take(4).forEach { h ->
                             Text("• $h", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+
+                if (livingChildren.isNotEmpty()) {
+                    Surface(
+                        color = TropicalTeal.copy(alpha = 0.12f),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, TropicalTeal.copy(alpha = 0.4f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "Ituloy bilang Anak (Next Generation!)",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = TropicalTeal
+                            )
+                            Text(
+                                text = "Ipamana ang ipon, bahay, at negosyo sa isa sa mga anak mo:",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            livingChildren.take(4).forEach { kid ->
+                                Button(
+                                    onClick = { onContinueAsChild(kid) },
+                                    colors = ButtonDefaults.buttonColors(containerColor = TropicalTeal),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("Play as ${kid.name} (Edad ${kid.age})")
+                                }
+                            }
                         }
                     }
                 }
@@ -767,7 +839,7 @@ fun CloudHubBottomSheet(
                         .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xBB231914))))
                 )
                 Text(
-                    text = "Cloud Saves & Legacy Hall",
+                    text = "Trophy Case & Cloud Saves",
                     style = MaterialTheme.typography.headlineMedium,
                     color = Color.White,
                     modifier = Modifier
@@ -776,104 +848,727 @@ fun CloudHubBottomSheet(
                 )
             }
 
-            Button(
-                onClick = {
-                    onDismiss()
-                    onCreateNewLifeClick()
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp)
-                    .testTag("hub_new_life_button"),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Icon(Icons.Filled.Add, contentDescription = null)
-                Spacer(Modifier.width(6.dp))
-                Text("Gumawa ng Bagong Buhay")
+            // Compute unlocked Pinoy Milestones across all saved lives (including live state checks!)
+            val unlockedMilestones = remember(lives) {
+                val set = mutableSetOf<PinoyMilestone>()
+                lives.forEach { slot ->
+                    val ex = slot.extraState()
+                    set.addAll(ex.milestones)
+                    if (slot.netWorthPesos() >= 1_000_000L) set.add(PinoyMilestone.FIRST_MILYONARYO)
+                    if (slot.prcLicensed) set.add(PinoyMilestone.BOARD_PASSER)
+                    if (ex.ownedIds.size >= ValidIdType.entries.size) set.add(PinoyMilestone.COMPLETE_IDS)
+                    if (ex.properties.size >= 2) set.add(PinoyMilestone.PAUPAHAN_TYCOON)
+                    if ((ex.pet?.happiness ?: 0) >= 90) set.add(PinoyMilestone.PET_LOVER)
+                    if (slot.partnerName.isNotBlank() && slot.familyTies >= 90L) set.add(PinoyMilestone.SANA_ALL)
+                    if (ex.vloggerFollowers >= 100_000L) set.add(PinoyMilestone.VIRAL_VLOGGER)
+                    if (slot.careerId in setOf("PRO_PBA_PLAYER", "PRO_ESPORTS", "OPM_ARTISTA", "SENATOR")) set.add(PinoyMilestone.FAME_STAR)
+                    if (ex.hasDualCitizenship) set.add(PinoyMilestone.GLOBAL_PINOY)
+                    if (ex.generation >= 2) set.add(PinoyMilestone.DYNASTY_LEGACY)
+                }
+                set.toSet()
             }
 
-            Text("Mga Aktibong Buhay (${lives.size})", style = MaterialTheme.typography.titleMedium)
-            if (lives.isEmpty()) {
-                Text(
-                    "Wala pang naka-save na buhay. Gumawa ng bago para magsimula!",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+            var hubSection by remember { mutableIntStateOf(0) } // 0 = Medalya, 1 = Saves, 2 = Legacy
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilterChip(
+                    selected = hubSection == 0,
+                    onClick = { hubSection = 0 },
+                    label = { Text("Medalya (${unlockedMilestones.size}/${PinoyMilestone.entries.size})") },
+                    modifier = Modifier.weight(1f)
                 )
-            } else {
-                lives.forEach { slot ->
-                    val isCurrent = slot.id == activeLifeId
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = if (isCurrent) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                onSelectLife(slot.id)
-                                onDismiss()
-                            }
+                FilterChip(
+                    selected = hubSection == 1,
+                    onClick = { hubSection = 1 },
+                    label = { Text("Saves (${lives.size})") },
+                    modifier = Modifier.weight(1f)
+                )
+                FilterChip(
+                    selected = hubSection == 2,
+                    onClick = { hubSection = 2 },
+                    label = { Text("Legacy (${legacies.size})") },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            if (hubSection == 0) {
+                // Mga Medalyang Pinoy Trophy Case
+                val progress = unlockedMilestones.size.toFloat() / PinoyMilestone.entries.size.toFloat()
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = ManilaSunGold.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, ManilaSunGold.copy(alpha = 0.45f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Row(
-                            modifier = Modifier.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    "${slot.characterName} (Edad ${slot.age})",
-                                    style = MaterialTheme.typography.titleSmall
-                                )
-                                Text(
-                                    "${slot.careerTitle} • ${formatPesos(slot.cashPesos)}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            IconButton(onClick = { onDeleteLife(slot.id) }) {
-                                Icon(Icons.Filled.Delete, contentDescription = "Delete save", tint = PinoyRed)
-                            }
+                            Text("Mga Medalyang Pinoy", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                "${unlockedMilestones.size} / ${PinoyMilestone.entries.size} Unlocked",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = PinoyAmber
+                            )
                         }
+                        LinearProgressIndicator(
+                            progress = { progress },
+                            modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50)),
+                            color = ManilaSunGold,
+                            trackColor = ManilaSunGold.copy(alpha = 0.2f),
+                            strokeCap = StrokeCap.Round
+                        )
                     }
                 }
-            }
 
-            Spacer(Modifier.height(4.dp))
-            Text("Pinoy Legacy Hall (${legacies.size})", style = MaterialTheme.typography.titleMedium)
-            if (legacies.isEmpty()) {
-                Text(
-                    "Tapusin ang isang buhay para kumolekta ng Pinoy Life Ribbons dito!",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            } else {
-                legacies.forEach { leg ->
+                PinoyMilestone.entries.forEach { badge ->
+                    val earned = badge in unlockedMilestones
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (earned) PinoyGreen.copy(alpha = 0.10f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                        border = BorderStroke(
+                            1.dp,
+                            if (earned) PinoyGreen.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+                        ),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
                             modifier = Modifier.padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Filled.EmojiEvents, contentDescription = null, tint = ManilaSunGold)
+                            Icon(
+                                imageVector = if (earned) Icons.Filled.EmojiEvents else Icons.Filled.CheckCircle,
+                                contentDescription = null,
+                                tint = if (earned) ManilaSunGold else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
+                                modifier = Modifier.size(26.dp)
+                            )
                             Spacer(Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    "${leg.ribbonTitle} — ${leg.characterName}",
-                                    style = MaterialTheme.typography.titleSmall
+                                    text = badge.title,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = if (earned) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Text(
-                                    "Edad ${leg.finalAge} • ${leg.highestCareer} • ${formatPesos(leg.netWorthPesos)}",
-                                    style = MaterialTheme.typography.bodySmall
+                                    text = badge.subtitle,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            IconButton(onClick = { onDeleteLegacy(leg.id) }) {
-                                Icon(Icons.Filled.Delete, contentDescription = "Delete legacy", tint = PinoyRed)
+                            if (earned) {
+                                Surface(
+                                    color = PinoyGreen.copy(alpha = 0.16f),
+                                    shape = RoundedCornerShape(50)
+                                ) {
+                                    Text(
+                                        text = "UNLOCKED",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = PinoyGreen,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            } else if (hubSection == 1) {
+                Button(
+                    onClick = {
+                        onDismiss()
+                        onCreateNewLifeClick()
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                        .testTag("hub_new_life_button"),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Icon(Icons.Filled.Add, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Gumawa ng Bagong Buhay")
+                }
+
+                Text("Mga Aktibong Buhay (${lives.size})", style = MaterialTheme.typography.titleMedium)
+                if (lives.isEmpty()) {
+                    Text(
+                        "Wala pang naka-save na buhay. Gumawa ng bago para magsimula!",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    lives.forEach { slot ->
+                        val isCurrent = slot.id == activeLifeId
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (isCurrent) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    onSelectLife(slot.id)
+                                    onDismiss()
+                                }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        "${slot.characterName} (Edad ${slot.age})",
+                                        style = MaterialTheme.typography.titleSmall
+                                    )
+                                    Text(
+                                        "${slot.careerTitle} • ${formatPesos(slot.cashPesos)}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                IconButton(onClick = { onDeleteLife(slot.id) }) {
+                                    Icon(Icons.Filled.Delete, contentDescription = "Delete save", tint = PinoyRed)
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                Text("Pinoy Legacy Hall (${legacies.size})", style = MaterialTheme.typography.titleMedium)
+                if (legacies.isEmpty()) {
+                    Text(
+                        "Tapusin ang isang buhay para kumolekta ng Pinoy Life Ribbons dito!",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    legacies.forEach { leg ->
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Filled.EmojiEvents, contentDescription = null, tint = ManilaSunGold)
+                                Spacer(Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        "${leg.ribbonTitle} — ${leg.characterName}",
+                                        style = MaterialTheme.typography.titleSmall
+                                    )
+                                    Text(
+                                        "Edad ${leg.finalAge} • ${leg.highestCareer} • ${formatPesos(leg.netWorthPesos)}",
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                                IconButton(onClick = { onDeleteLegacy(leg.id) }) {
+                                    Icon(Icons.Filled.Delete, contentDescription = "Delete legacy", tint = PinoyRed)
+                                }
                             }
                         }
                     }
                 }
             }
             Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DoctorClinicBottomSheet(
+    life: SavedLife,
+    onSelectOption: (DoctorOption) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val healthVal = life.health.toInt().coerceIn(0, 100)
+    val healthColor = when {
+        healthVal >= 65 -> PinoyGreen
+        healthVal >= 35 -> PinoyAmber
+        else -> PinoyRed
+    }
+
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(healthColor.copy(alpha = 0.15f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.LocalHospital,
+                        contentDescription = "Doctor",
+                        tint = healthColor,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Klinika & Ospital", style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        text = "Kalusugan: $healthVal/100 • Cash: ${formatPesos(life.cashPesos)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            LinearProgressIndicator(
+                progress = { healthVal / 100f },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(50)),
+                color = healthColor,
+                trackColor = healthColor.copy(alpha = 0.18f),
+                strokeCap = StrokeCap.Round
+            )
+
+            val hasPhilHealth = ValidIdType.PHILHEALTH in life.extraState().ownedIds
+            DoctorOption.entries.forEach { option ->
+                val actualCost = if (hasPhilHealth && (option == DoctorOption.PRIVATE_CLINIC || option == DoctorOption.PRIVATE_HOSPITAL)) {
+                    (option.costPesos * 0.60).toLong()
+                } else {
+                    option.costPesos
+                }
+                val canAfford = life.cashPesos >= actualCost
+                val tint = when (option) {
+                    DoctorOption.BARANGAY_HEALTH_CENTER -> TropicalTeal
+                    DoctorOption.PRIVATE_CLINIC -> FiestaRoyalBlue
+                    DoctorOption.PRIVATE_HOSPITAL -> PinoyGreen
+                    DoctorOption.ALBULARYO -> PinoyAmber
+                }
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, tint.copy(alpha = 0.35f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("doctor_option_${option.name.lowercase()}")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(option.label, style = MaterialTheme.typography.titleSmall)
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = option.subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = if (actualCost < option.costPesos) "${option.healthHint} • 40% PhilHealth Off!" else option.healthHint,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = tint
+                            )
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Button(
+                            onClick = { onSelectOption(option) },
+                            enabled = canAfford,
+                            colors = ButtonDefaults.buttonColors(containerColor = tint),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text(
+                                text = if (actualCost == 0L) "Libre" else formatPesos(actualCost),
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ArrestTrialDialog(
+    arrest: PendingArrest,
+    currentCash: Long,
+    onPayBail: () -> Unit,
+    onDefendPrivateLawyer: () -> Unit,
+    onDefendPao: () -> Unit,
+    onPleadGuilty: () -> Unit
+) {
+    val reducedYears = (arrest.sentenceYears / 2).coerceAtLeast(1)
+    Dialog(
+        onDismissRequest = { /* Mandatory court/bail decision */ },
+        properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)
+    ) {
+        Card(
+            shape = RoundedCornerShape(28.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(2.dp, PinoyRed),
+            elevation = CardDefaults.cardElevation(defaultElevation = 10.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(
+                    color = PinoyRed.copy(alpha = 0.14f),
+                    shape = RoundedCornerShape(50)
+                ) {
+                    Text(
+                        text = "ARESTADO NG PULIS!",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = PinoyRed,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                    )
+                }
+
+                Text(
+                    text = arrest.crime.label,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = arrest.headline,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = "Posibleng Sentensya: ${arrest.sentenceYears} taon sa kulungan",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = PinoyRed
+                        )
+                        Text(
+                            text = "Piyansa (Bail): ${formatPesos(arrest.bailPesos)} • Cash mo: ${formatPesos(currentCash)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                Button(
+                    onClick = onPayBail,
+                    enabled = currentCash >= arrest.bailPesos,
+                    colors = ButtonDefaults.buttonColors(containerColor = PinoyAmber),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("arrest_pay_bail_button")
+                ) {
+                    Text("Mag-Piyansa / Bail (${formatPesos(arrest.bailPesos)})")
+                }
+
+                Button(
+                    onClick = onDefendPrivateLawyer,
+                    enabled = currentCash >= 25_000L,
+                    colors = ButtonDefaults.buttonColors(containerColor = FiestaRoyalBlue),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("arrest_private_lawyer_button")
+                ) {
+                    Text("Private Lawyer (₱25,000 • 1/3 Quiz to Win!)")
+                }
+
+                Button(
+                    onClick = onDefendPao,
+                    colors = ButtonDefaults.buttonColors(containerColor = TropicalTeal),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("arrest_pao_defense_button")
+                ) {
+                    Text("Ipagtanggol ang Sarili / PAO (Libre • 2/3 Quiz)")
+                }
+
+                OutlinedButton(
+                    onClick = onPleadGuilty,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("arrest_plead_guilty_button")
+                ) {
+                    Text("Umamin / Plead Guilty ($reducedYears yrs kulong)", color = PinoyRed)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun QuizChallengeDialog(
+    quiz: ActiveQuizChallenge,
+    onSubmitResult: (Int) -> Unit,
+    onCancel: () -> Unit
+) {
+    var questionIndex by remember(quiz) { mutableIntStateOf(0) }
+    var selectedChoice by remember(quiz, questionIndex) { mutableStateOf<Int?>(null) }
+    var correctCount by remember(quiz) { mutableIntStateOf(0) }
+
+    val currentQuestion = quiz.questions.getOrNull(questionIndex) ?: return
+    val isAnswered = selectedChoice != null
+    val isLastQuestion = questionIndex == quiz.questions.lastIndex
+
+    Dialog(
+        onDismissRequest = { /* Keep exam focused unless user explicitly cancels before starting */ },
+        properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)
+    ) {
+        Card(
+            shape = RoundedCornerShape(28.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.5.dp, FiestaRoyalBlue.copy(alpha = 0.45f)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        color = FiestaRoyalBlue.copy(alpha = 0.14f),
+                        shape = RoundedCornerShape(50)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Quiz,
+                                contentDescription = null,
+                                tint = FiestaRoyalBlue,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = "Tanong ${questionIndex + 1} / ${quiz.questions.size}",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = FiestaRoyalBlue
+                            )
+                        }
+                    }
+
+                    Surface(
+                        color = PinoyGreen.copy(alpha = 0.14f),
+                        shape = RoundedCornerShape(50)
+                    ) {
+                        Text(
+                            text = "Tama: $correctCount • Pass: ${quiz.passScore}/${quiz.questions.size}",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = PinoyGreen,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+
+                LinearProgressIndicator(
+                    progress = { (questionIndex + 1).toFloat() / quiz.questions.size.toFloat() },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(50)),
+                    color = FiestaRoyalBlue,
+                    trackColor = FiestaRoyalBlue.copy(alpha = 0.16f),
+                    strokeCap = StrokeCap.Round
+                )
+
+                Text(
+                    text = quiz.title,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                if (questionIndex == 0 && !isAnswered) {
+                    Text(
+                        text = quiz.subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant
+                ) {
+                    Text(
+                        text = currentQuestion.prompt,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(14.dp)
+                    )
+                }
+
+                val letters = listOf("A", "B", "C", "D")
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    currentQuestion.choices.forEachIndexed { idx, choiceText ->
+                        val isSelected = selectedChoice == idx
+                        val isCorrect = idx == currentQuestion.correctIndex
+
+                        val borderColor = when {
+                            !isAnswered -> MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+                            isCorrect -> PinoyGreen
+                            isSelected && !isCorrect -> PinoyRed
+                            else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+                        }
+                        val bgColor = when {
+                            !isAnswered -> MaterialTheme.colorScheme.surface
+                            isCorrect -> PinoyGreen.copy(alpha = 0.15f)
+                            isSelected && !isCorrect -> PinoyRed.copy(alpha = 0.14f)
+                            else -> MaterialTheme.colorScheme.surface
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = bgColor,
+                            border = BorderStroke(if (isAnswered && (isCorrect || isSelected)) 2.dp else 1.dp, borderColor),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(enabled = !isAnswered) {
+                                    selectedChoice = idx
+                                    if (idx == currentQuestion.correctIndex) {
+                                        correctCount += 1
+                                    }
+                                }
+                                .testTag("quiz_choice_$idx")
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            when {
+                                                isAnswered && isCorrect -> PinoyGreen
+                                                isAnswered && isSelected -> PinoyRed
+                                                else -> FiestaRoyalBlue.copy(alpha = 0.14f)
+                                            }
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (isAnswered && isCorrect) {
+                                        Icon(Icons.Filled.CheckCircle, contentDescription = "Tama", tint = Color.White, modifier = Modifier.size(16.dp))
+                                    } else if (isAnswered && isSelected) {
+                                        Icon(Icons.Filled.Close, contentDescription = "Mali", tint = Color.White, modifier = Modifier.size(16.dp))
+                                    } else {
+                                        Text(
+                                            text = letters.getOrElse(idx) { "${idx + 1}" },
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = FiestaRoyalBlue
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                Text(
+                                    text = choiceText,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (isAnswered) {
+                    val gotItRight = selectedChoice == currentQuestion.correctIndex
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (gotItRight) PinoyGreen.copy(alpha = 0.13f) else PinoyRed.copy(alpha = 0.12f)
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Text(
+                                text = if (gotItRight) "Tama ang sagot mo!" else "Mali ang sagot!",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = if (gotItRight) PinoyGreen else PinoyRed
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = currentQuestion.explanation,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (questionIndex == 0 && !isAnswered) {
+                        TextButton(onClick = onCancel) {
+                            Text("Umatras")
+                        }
+                    } else {
+                        Spacer(Modifier.width(1.dp))
+                    }
+
+                    Button(
+                        onClick = {
+                            if (isLastQuestion) {
+                                onSubmitResult(correctCount)
+                            } else {
+                                questionIndex += 1
+                            }
+                        },
+                        enabled = isAnswered,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.testTag("quiz_next_button")
+                    ) {
+                        Text(if (isLastQuestion) "Tingnan ang Resulta" else "Susunod →")
+                    }
+                }
+            }
         }
     }
 }

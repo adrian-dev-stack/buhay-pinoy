@@ -11,11 +11,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.Apartment
+import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Warning
@@ -33,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -40,9 +47,13 @@ import androidx.compose.ui.unit.sp
 import com.example.model.ElectricTier
 import com.example.model.HousingTier
 import com.example.model.PadalaTier
+import com.example.model.RealEstateType
 import com.example.model.SavedLife
+import com.example.model.ValidIdType
+import com.example.model.VehicleTier
 import com.example.model.WifiTier
 import com.example.model.formatPesos
+import com.example.ui.theme.FiestaRoyalBlue
 import com.example.ui.theme.JeepneyCrimson
 import com.example.ui.theme.PesoMonoStyle
 import com.example.ui.theme.PinoyAmber
@@ -59,9 +70,19 @@ fun BillsBankTab(
     onSelectPadala: (PadalaTier) -> Unit,
     onPayUnpaidBills: () -> Unit,
     onBorrow56: (Long) -> Unit,
-    onRepay56: () -> Unit
+    onRepay56: () -> Unit,
+    onAcquireValidId: (ValidIdType) -> Unit,
+    onSelectVehicle: (VehicleTier) -> Unit,
+    onDepositMp2: (Long) -> Unit,
+    onWithdrawMp2: () -> Unit,
+    onDepositDigitalBank: (Long) -> Unit,
+    onWithdrawDigitalBank: () -> Unit,
+    onBuyProperty: (RealEstateType) -> Unit,
+    onSellProperty: (String) -> Unit
 ) {
     val bills = life.monthlyBills()
+    val payroll = life.mandatoryPayrollDeductions()
+    val extra = life.extraState()
     val netMonthly = life.netMonthlyCashflow()
 
     LazyColumn(
@@ -69,7 +90,7 @@ fun BillsBankTab(
         contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Monthly Bayarin Ledger Summary
+        // Monthly Bayarin & Mandatory Payroll Deductions Ledger
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -105,15 +126,47 @@ fun BillsBankTab(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    } else if (extra.isInJail) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "Nakakulong ka (${extra.jailYearsLeft} yrs left) — naka-pause ang sahod at household bills, pero tuloy pa rin ang 5-6 utang kung meron.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = PinoyRed
+                        )
                     } else {
                         Spacer(Modifier.height(10.dp))
-                        LedgerLine("Buwanang Kita (Sahod + Store)", life.totalMonthlyIncome(), isIncome = true)
+                        LedgerLine("Buwanang Kita (Sahod + Negosyo)", life.totalMonthlyIncome(), isIncome = true)
+                        if (life.sssPensionMonthly() > 0L) {
+                            LedgerLine("  • Kasama SSS Pension (60+)", life.sssPensionMonthly(), isIncome = true)
+                        }
                         HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+                        if (payroll.totalPesos > 0L) {
+                            Text(
+                                text = "Mandatory Payroll Deductions (PH Employee)",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = FiestaRoyalBlue,
+                                modifier = Modifier.padding(bottom = 4.dp)
+                            )
+                            LedgerLine("SSS Contribution", payroll.sssPesos)
+                            LedgerLine("PhilHealth Contribution", payroll.philHealthPesos)
+                            LedgerLine("Pag-IBIG Fund (HDMF)", payroll.pagIbigPesos)
+                            LedgerLine(
+                                label = if (payroll.withholdingTaxPesos == 0L) "BIR Withholding Tax (TRAIN Exempt)" else "BIR Withholding Tax (TRAIN)",
+                                amount = payroll.withholdingTaxPesos
+                            )
+                            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                        }
+
                         LedgerLine("Bahay / Renta (${life.housing().label})", bills.rentPesos)
                         LedgerLine("Meralco (${life.electric().label})", bills.meralcoPesos)
-                        LedgerLine("Maynilad / Tubig", bills.waterPesos)
+                        LedgerLine("Maynilad / Tubig${if (life.age >= 60L) " (-20% Senior)" else ""}", bills.waterPesos)
                         LedgerLine("Internet (${life.wifi().label})", bills.wifiPesos)
-                        LedgerLine("Pagkain, Bigas & Commute", bills.foodAndCommutePesos)
+                        LedgerLine("Pagkain & Commute${if (life.age >= 60L) " (-20% Senior)" else ""}", bills.foodAndCommutePesos)
+                        if (bills.vehicleMonthlyPesos > 0L) {
+                            LedgerLine("Gas & Maintenance (${extra.vehicle.label})", bills.vehicleMonthlyPesos)
+                        }
                         LedgerLine("Padala sa Pamilya", bills.padalaPesos)
                         if (bills.loan56MonthlyPesos > 0L) {
                             LedgerLine("5-6 Hulog Buwan-buwan", bills.loan56MonthlyPesos, highlightRed = true)
@@ -123,7 +176,7 @@ fun BillsBankTab(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("Kabuuang Gastos / Buwan", style = MaterialTheme.typography.titleSmall)
+                            Text("Kabuuang Kaltas & Gastos / Mo", style = MaterialTheme.typography.titleSmall)
                             Text(
                                 text = formatPesos(bills.totalPesos),
                                 style = PesoMonoStyle.copy(fontSize = 15.sp),
@@ -177,6 +230,312 @@ fun BillsBankTab(
             }
         }
 
+        // Valid IDs & Gov't Benefits Card (Adulting PH Edition!)
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, FiestaRoyalBlue.copy(alpha = 0.35f))
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Badge, contentDescription = "Valid IDs", tint = FiestaRoyalBlue)
+                        Spacer(Modifier.width(8.dp))
+                        Column {
+                            Text("Philippine Valid IDs & Gov't Benefits", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                text = "${extra.ownedIds.size}/${ValidIdType.entries.size} IDs unlocked • Kailangan ng ID para sa OFW, Motor/Kotse & Discounts!",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    ValidIdType.entries.forEach { idType ->
+                        val owned = idType in extra.ownedIds
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (owned) PinoyGreen.copy(alpha = 0.10f) else MaterialTheme.colorScheme.surfaceVariant,
+                            border = if (owned) BorderStroke(1.dp, PinoyGreen.copy(alpha = 0.4f)) else null,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(idType.label, style = MaterialTheme.typography.titleSmall)
+                                    Text(
+                                        text = idType.benefitSummary,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                if (owned) {
+                                    Icon(
+                                        imageVector = Icons.Filled.CheckCircle,
+                                        contentDescription = "Owned",
+                                        tint = PinoyGreen,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                } else {
+                                    Button(
+                                        onClick = { onAcquireValidId(idType) },
+                                        enabled = !extra.isInJail,
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                        modifier = Modifier.testTag("acquire_id_${idType.name.lowercase()}")
+                                    ) {
+                                        val btnText = when {
+                                            idType == ValidIdType.LTO_LICENSE -> "Exam ₱1.5k"
+                                            idType.costPesos == 0L -> "Kumuha"
+                                            else -> formatPesos(idType.costPesos)
+                                        }
+                                        Text(btnText, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Pag-IBIG MP2 & High-Yield Digital Bank Card
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, TropicalTeal.copy(alpha = 0.45f))
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.AccountBalance, contentDescription = "Investments", tint = TropicalTeal)
+                        Spacer(Modifier.width(8.dp))
+                        Column {
+                            Text("Ipon & Investments (MP2 / Digital Bank)", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                text = "Kumikita ng taunang dividend/interest tuwing +1 Taon!",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    // Pag-IBIG MP2
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text("Pag-IBIG MP2 (7% tax-free/yr)", style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    formatPesos(extra.mp2BalancePesos),
+                                    style = PesoMonoStyle.copy(fontSize = 14.sp),
+                                    color = PinoyGreen
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(
+                                    onClick = { onDepositMp2(5_000L) },
+                                    enabled = !extra.isInJail && life.cashPesos >= 5_000L,
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("+₱5k", style = MaterialTheme.typography.labelSmall) }
+                                OutlinedButton(
+                                    onClick = { onDepositMp2(25_000L) },
+                                    enabled = !extra.isInJail && life.cashPesos >= 25_000L,
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("+₱25k", style = MaterialTheme.typography.labelSmall) }
+                                Button(
+                                    onClick = onWithdrawMp2,
+                                    enabled = extra.mp2BalancePesos > 0L,
+                                    colors = ButtonDefaults.buttonColors(containerColor = TropicalTeal),
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("Withdraw", style = MaterialTheme.typography.labelSmall) }
+                            }
+                        }
+                    }
+
+                    // Digital Bank
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text("Digital Bank Savings (4.5%/yr)", style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    formatPesos(extra.digitalBankPesos),
+                                    style = PesoMonoStyle.copy(fontSize = 14.sp),
+                                    color = FiestaRoyalBlue
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(
+                                    onClick = { onDepositDigitalBank(5_000L) },
+                                    enabled = !extra.isInJail && life.cashPesos >= 5_000L,
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("+₱5k", style = MaterialTheme.typography.labelSmall) }
+                                OutlinedButton(
+                                    onClick = { onDepositDigitalBank(25_000L) },
+                                    enabled = !extra.isInJail && life.cashPesos >= 25_000L,
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("+₱25k", style = MaterialTheme.typography.labelSmall) }
+                                Button(
+                                    onClick = onWithdrawDigitalBank,
+                                    enabled = extra.digitalBankPesos > 0L,
+                                    colors = ButtonDefaults.buttonColors(containerColor = FiestaRoyalBlue),
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("Withdraw", style = MaterialTheme.typography.labelSmall) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Real Estate & Paupahan Landlord Empire Card
+        item {
+            val totalRent = life.paupahanMonthlyIncome()
+            val portfolioVal = life.realEstatePortfolioValue()
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, PinoyGreen.copy(alpha = 0.45f))
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Filled.Apartment, contentDescription = "Paupahan", tint = PinoyGreen)
+                            Spacer(Modifier.width(8.dp))
+                            Column {
+                                Text("Real Estate & Paupahan (${extra.properties.size})", style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    text = if (totalRent > 0L) {
+                                        "Kita sa Renta: +${formatPesos(totalRent)}/mo • Value: ${formatPesos(portfolioVal)}"
+                                    } else {
+                                        "Bumili ng paupahan — passive rent + tumataas ang presyo taon-taon!"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+
+                    if (extra.properties.isNotEmpty()) {
+                        Text("Mga Pag-aari Mong Property (Pwede i-Flip!)", style = MaterialTheme.typography.labelLarge, color = PinoyGreen)
+                        extra.properties.forEach { prop ->
+                            val curVal = prop.currentValuePesos()
+                            val gain = curVal - prop.type.purchasePricePesos
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = PinoyGreen.copy(alpha = 0.08f),
+                                border = BorderStroke(1.dp, PinoyGreen.copy(alpha = 0.3f))
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(prop.type.label, style = MaterialTheme.typography.titleSmall)
+                                        Text(
+                                            text = "${prop.yearsHeld} yrs • +${formatPesos(prop.type.monthlyRentPesos)}/mo • Value: ${formatPesos(curVal)}" +
+                                                if (gain > 0L) " (+${formatPesos(gain)})" else "",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Spacer(Modifier.width(8.dp))
+                                    OutlinedButton(
+                                        onClick = { onSellProperty(prop.id) },
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                    ) {
+                                        Text("Ibenta", style = MaterialTheme.typography.labelSmall, color = PinoyGreen)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Text("Bumili ng Bagong Paupahan / Lupa", style = MaterialTheme.typography.labelLarge)
+                    RealEstateType.entries.forEach { propType ->
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(propType.label, style = MaterialTheme.typography.titleSmall)
+                                    Text(
+                                        text = "${propType.description} (+${formatPesos(propType.monthlyRentPesos)}/mo)",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                Button(
+                                    onClick = { onBuyProperty(propType) },
+                                    enabled = !extra.isInJail && life.age >= 18L && life.cashPesos >= propType.purchasePricePesos && extra.properties.size < 12,
+                                    colors = ButtonDefaults.buttonColors(containerColor = PinoyGreen),
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                    modifier = Modifier.testTag("buy_prop_${propType.name.lowercase()}")
+                                ) {
+                                    Text(formatPesos(propType.purchasePricePesos), style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // 5-6 Loan Card
         item {
             Card(
@@ -216,7 +575,7 @@ fun BillsBankTab(
                     ) {
                         OutlinedButton(
                             onClick = { onBorrow56(10_000L) },
-                            enabled = life.age >= 18L,
+                            enabled = life.age >= 18L && !extra.isInJail,
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
                                 .weight(1f)
@@ -227,7 +586,7 @@ fun BillsBankTab(
                         }
                         OutlinedButton(
                             onClick = { onBorrow56(25_000L) },
-                            enabled = life.age >= 18L,
+                            enabled = life.age >= 18L && !extra.isInJail,
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
                                 .weight(1f)
@@ -253,16 +612,46 @@ fun BillsBankTab(
             }
         }
 
+        // Commute & Vehicle Ladder
+        item {
+            TierSelectorCard(
+                title = "Sasakyan & Commute (Kailangan LTO License)",
+                icon = Icons.Filled.DirectionsCar,
+                options = VehicleTier.entries.map { tier ->
+                    val priceLabel = if (tier == VehicleTier.COMMUTE) {
+                        "Libre"
+                    } else {
+                        "${formatPesos(tier.purchasePricePesos)} • ${formatPesos(tier.monthlyCostPesos)}/mo"
+                    }
+                    TierOptionUi(
+                        key = "veh_${tier.name}",
+                        label = tier.label,
+                        price = priceLabel,
+                        subtitle = tier.description,
+                        selected = extra.vehicle == tier,
+                        onClick = { onSelectVehicle(tier) }
+                    )
+                }
+            )
+        }
+
         // Lifestyle Tier Selectors
         item {
+            val hasPagIbig = ValidIdType.PAGIBIG in extra.ownedIds
             TierSelectorCard(
                 title = "Tirahan / Renta",
                 icon = Icons.Filled.Home,
                 options = HousingTier.entries.map {
+                    val priceStr = if (it == HousingTier.OWN_HOUSE && life.housing() != HousingTier.OWN_HOUSE) {
+                        val dp = if (hasPagIbig) "₱90k DP" else "₱120k DP"
+                        "$dp • ${formatPesos(it.monthlyRentPesos)}/mo"
+                    } else {
+                        "${formatPesos(it.monthlyRentPesos)}/mo"
+                    }
                     TierOptionUi(
                         key = it.name,
                         label = it.label,
-                        price = if (it == HousingTier.OWN_HOUSE) "${formatPesos(it.monthlyRentPesos)}/mo (₱120k DP)" else "${formatPesos(it.monthlyRentPesos)}/mo",
+                        price = priceStr,
                         subtitle = it.description,
                         selected = life.housing() == it,
                         onClick = { onSelectHousing(it) }
@@ -368,7 +757,7 @@ private data class TierOptionUi(
 @Composable
 private fun TierSelectorCard(
     title: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     options: List<TierOptionUi>
 ) {
     Card(
@@ -401,7 +790,8 @@ private fun TierSelectorCard(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(opt.label, style = MaterialTheme.typography.titleSmall)
+                            Text(opt.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                            Spacer(Modifier.width(8.dp))
                             Text(
                                 opt.price,
                                 style = PesoMonoStyle.copy(fontSize = 12.sp),

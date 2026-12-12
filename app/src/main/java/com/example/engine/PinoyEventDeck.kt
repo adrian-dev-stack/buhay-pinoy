@@ -3,20 +3,34 @@ package com.example.engine
 import com.example.model.EventCategory
 import com.example.model.EventChoice
 import com.example.model.LifeEvent
+import com.example.model.PetCompanion
 import com.example.model.SavedLife
+import com.example.model.SchoolClubType
 import kotlin.random.Random
 
 object PinoyEventDeck {
 
     fun pickContextualEvent(life: SavedLife): LifeEvent {
+        val extra = life.extraState()
+        if (extra.isInJail) {
+            return jailEvents().random()
+        }
         val pool = mutableListOf<LifeEvent>()
 
         when {
             life.age < 13L -> pool += childhoodEvents()
-            life.age in 13L..17L -> pool += teenEvents()
+            life.age in 13L..17L -> {
+                pool += teenEvents()
+                if (extra.schoolClub != SchoolClubType.NONE) pool += schoolClubEvents(extra.schoolClub)
+            }
             else -> {
                 pool += adultUniversalEvents(life)
+                if (life.age >= 20L) pool += berMonthsAndCulturalEvents()
+                if (life.age <= 23L && extra.schoolClub != SchoolClubType.NONE) pool += schoolClubEvents(extra.schoolClub)
+                if (extra.properties.isNotEmpty()) pool += landlordEvents()
+                extra.pet?.let { pool += petEvents(it) }
                 if (life.careerId.startsWith("BPO")) pool += bpoEvents()
+                if (life.careerId == "CONTENT_CREATOR" || extra.vloggerFollowers >= 5_000L) pool += vloggerEvents()
                 if (life.workingAbroad) pool += ofwEvents()
                 if (life.sariSariLevel > 0L) pool += sariSariEvents()
                 if (life.debt56Pesos > 0L) pool += debt56Events()
@@ -165,6 +179,101 @@ object PinoyEventDeck {
                 EventChoice("c2", "Mag-flex ng career at savings goals", "Napahanga mo si Lolo at binigyan ka pa ng aguinaldo!", cashDeltaPesos = 2000, looksDelta = 4, happinessDelta = 7),
                 EventChoice("c3", "Mag-walk out nang maaga", "Nakaluwag sa dibdib pero pinag-usapan ka sa group chat.", happinessDelta = 3, familyDelta = -9)
             )
+        ),
+        LifeEvent(
+            id = "open_minded_networking",
+            title = "Coffee Invite: 'Open-Minded Ka Ba?'",
+            category = EventCategory.HUSTLE,
+            storyTaglish = "Nagyaya ng kape ang dating kaklase mo — biglang naglabas ng whiteboard at PowerPoint ng 'Double Your Money in 30 Days' networking!",
+            choices = listOf(
+                EventChoice("c1", "Umiwas agad at sabihing may urgent errand", "Ligtas ang ipon mo! Nalaman mo next month na scam pala iyon!", smartsDelta = 6, happinessDelta = 4),
+                EventChoice("c2", "Mag-join ng ₱10,000 starter package", "Aray! Puro sabon at kape lang ang bumalik — nabudol ka!", cashDeltaPesos = -10000, happinessDelta = -10, smartsDelta = 2),
+                EventChoice("c3", "Ubusin muna ang libreng kape bago umalis", "Nakalibre ka pa ng iced latte at nakatakas nang maayos!", happinessDelta = 6, smartsDelta = 3)
+            )
+        ),
+        LifeEvent(
+            id = "barangay_videoke_feud",
+            title = "Barangay Hall: Harap kay Kapitan!",
+            category = EventCategory.CULTURE,
+            storyTaglish = "Alas-2 na ng madaling araw pero bumibirit pa rin ng 'Touch By Touch' ang kapitbahay niyo! Nagka-initan at umabot sa Lupong Tagapamayapa!",
+            choices = listOf(
+                EventChoice("c1", "Makipag-ayos nang mahinahon sa harap ni Kap", "Nagka-bati kayo at binigyan pa kayo ng kapitbahay ng pansit!", familyDelta = 4, happinessDelta = 6, smartsDelta = 3),
+                EventChoice("c2", "Mag-viral livestream habang nakikipag-sagutan", "Trending ka sa Facebook, pero stress ang inabot mo.", happinessDelta = -2, looksDelta = 2, familyDelta = -5),
+                EventChoice("c3", "Bumili ng earplugs at matulog na lang", "Tahimik ang buhay — walang stress, walang barangay blotter!", cashDeltaPesos = -250, healthDelta = 5, happinessDelta = 3)
+            )
+        )
+    )
+
+    private fun berMonthsAndCulturalEvents(): List<LifeEvent> = listOf(
+        LifeEvent(
+            id = "ber_months_ninong",
+            title = "Pasko Na! 10 Inaanak sa Pinto!",
+            category = EventCategory.CULTURE,
+            storyTaglish = "December 25! Kumakatok na ang 10 mong inaanak kasama ang mga kumare mo na may dalang malaking Tupperware: 'Mano po, Ninong/Ninang!'",
+            choices = listOf(
+                EventChoice("c1", "Mamigay ng tig-₱500 aguinaldo (₱5,000 total)", "Ikaw ang paboritong Ninong/Ninang sa buong barangay! Puno ng blessing!", cashDeltaPesos = -5000, happinessDelta = 12, familyDelta = 12),
+                EventChoice("c2", "Magbigay ng tig-₱150 + candies (₱1,500)", "Sakto sa budget at nakangiti pa rin ang mga bata!", cashDeltaPesos = -1500, happinessDelta = 7, familyDelta = 5),
+                EventChoice("c3", "Magkunwaring tulog at patayin ang ilaw", "Nakatipid ka pero pinag-usapan ka sa GC ng mga kumare!", happinessDelta = 2, familyDelta = -8)
+            )
+        ),
+        LifeEvent(
+            id = "habagat_flood",
+            title = "Super Typhoon & Habagat Baha!",
+            category = EventCategory.LIFE,
+            storyTaglish = "Signal No. 3! Hanggang tuhod ang baha sa kanto, walang kuryente, at nagka-tulo ang bubong ng bahay.",
+            choices = listOf(
+                EventChoice("c1", "Magpa-ayos agad ng bubong & mag-stock ng pagkain (₱4,000)", "Ligtas at tuyo ang pamilya buong bagyo!", cashDeltaPesos = -4000, healthDelta = 5, familyDelta = 8),
+                EventChoice("c2", "Mag-DIY tapal at mag-instant noodles muna", "Nakatipid pero napagod at medyo sinipon ka.", cashDeltaPesos = -600, healthDelta = -6, happinessDelta = -2),
+                EventChoice("c3", "Tumulong sa barangay relief packing", "Bayanihan spirit! Hinangaan ka ng buong komunidad.", happinessDelta = 10, familyDelta = 10, healthDelta = -3)
+            )
+        ),
+        LifeEvent(
+            id = "ola_temptation",
+            title = "Text Blast: 'Instant ₱15k Online Loan!'",
+            category = EventCategory.BILLS,
+            storyTaglish = "May nag-text na unregistered Online Lending App (OLA): 'Approved ka na ng ₱15,000 in 5 minutes — 1 valid ID lang!'",
+            choices = listOf(
+                EventChoice("c1", "I-delete at i-block agad — iwas harassment!", "Matalinong desisyon! Iwas sa 40% hidden interest at contact-list spam!", smartsDelta = 6, happinessDelta = 4),
+                EventChoice("c2", "Subukan manghiram ng ₱15,000", "Nakuha mo ang cash pero grabe ang tubo at araw-araw na text blast!", cashDeltaPesos = 15000, debtDeltaPesos = 22000, happinessDelta = -10)
+            )
+        )
+    )
+
+    private fun vloggerEvents(): List<LifeEvent> = listOf(
+        LifeEvent(
+            id = "vlogger_cancel_culture",
+            title = "Trending Issue! Cancel Culture Alert!",
+            category = EventCategory.HUSTLE,
+            storyTaglish = "Na-splice ang isang clip mo sa vlog at biglang trending ka sa X at TikTok! Humihingi ng paliwanag ang mga netizens!",
+            choices = listOf(
+                EventChoice("c1", "Mag-upload ng sincere apology video (naka-white t-shirt)", "Tinanggap ng netizens ang humility mo — bumalik ang tiwala ng sponsors!", happinessDelta = 5, smartsDelta = 5, cashDeltaPesos = 6000),
+                EventChoice("c2", "Mag-sponsor ng charity feeding program", "Instant redemption arc! Dumami pa lalo ang fans mo!", cashDeltaPesos = -8000, happinessDelta = 12, looksDelta = 5, familyDelta = 6),
+                EventChoice("c3", "Makipag-away sa comment section", "Lalong lumaki ang issue at nag-pull out ang isang brand deal!", cashDeltaPesos = -12000, happinessDelta = -12)
+            )
+        )
+    )
+
+    private fun jailEvents(): List<LifeEvent> = listOf(
+        LifeEvent(
+            id = "jail_yard",
+            title = "Buhay sa Selda: Mayor ng Kosa",
+            category = EventCategory.LIFE,
+            storyTaglish = "Mainit at siksikan sa selda. Tinanong ka ng lider ng mga kosa kung anong gagawin mo habang nakakulong.",
+            choices = listOf(
+                EventChoice("c1", "Maging tahimik, mag-ehersisyo, at magbasa ng libro", "Nirespeto ka ng mga kosa at lumakas pa ang katawan at isip mo.", healthDelta = 6, smartsDelta = 6, happinessDelta = 2),
+                EventChoice("c2", "Tumulong magluto sa kusina ng kulungan", "Nakakuha ka ng extra rasyon at good conduct record!", healthDelta = 4, happinessDelta = 5),
+                EventChoice("c3", "Makipag-away sa ibang preso", "Nasugatan ka sa rambol at na-solitary ka nang isang linggo!", healthDelta = -14, happinessDelta = -10)
+            )
+        ),
+        LifeEvent(
+            id = "jail_dalaw",
+            title = "Araw ng Dalaw",
+            category = EventCategory.FAMILY,
+            storyTaglish = "May bumisita sa'yo sa kulungan na may dalang lutong-bahay na adobo at pandesal.",
+            choices = listOf(
+                EventChoice("c1", "Humingi ng tawad at mangakong magbabagong-buhay", "Naiyak kayo pareho — nagbigay ito ng lakas ng loob para magbago.", happinessDelta = 10, familyDelta = 10),
+                EventChoice("c2", "Humingi ng konting pambili ng sabon at gamit", "Binigyan ka ng ₱1,500 na baon sa loob.", cashDeltaPesos = 1500, familyDelta = 2)
+            )
         )
     )
 
@@ -234,6 +343,76 @@ object PinoyEventDeck {
                 EventChoice("c1", "Mag-sideline weekend gig pambayad", "Napagod ka pero kumita ka ng ₱6,000 para mabawasan ang bayarin!", cashDeltaPesos = 6000, healthDelta = -5, smartsDelta = 3),
                 EventChoice("c2", "Humingi ng tulong sa pamilya", "Nag-ambag ang kapatid mo ng ₱4,000 para makabangon ka.", cashDeltaPesos = 4000, familyDelta = -4, happinessDelta = 3),
                 EventChoice("c3", "Balewalain muna ngayong linggo", "Mas lumaki ang stress at init sa bahay.", happinessDelta = -9, healthDelta = -4)
+            )
+        )
+    )
+
+    private fun landlordEvents(): List<LifeEvent> = listOf(
+        LifeEvent(
+            id = "paupahan_pasaway_tenant",
+            title = "Pasaway na Tenant sa Paupahan!",
+            category = EventCategory.BILLS,
+            storyTaglish = "Dalawang buwan nang hindi nagbabayad ng upa ang tenant mo sa paupahan — at nagpa-videoke pa hanggang 2 AM kagabi!",
+            choices = listOf(
+                EventChoice("c1", "Kausapin nang maayos sa Barangay Hall", "Nakiusap ang tenant at nagbayad ng kalahati (+₱8,000) bago lumipat!", cashDeltaPesos = 8_000, smartsDelta = 3, happinessDelta = 4),
+                EventChoice("c2", "Bigyan ng 1-week grace period", "Na-touch siya sa bait mo at binayaran nang buo (+₱12,000) pagka-sweldo!", cashDeltaPesos = 12_000, familyDelta = 3, happinessDelta = 7),
+                EventChoice("c3", "Pa-renovate at taasan ang upa sa bagong tenant", "Gumastos ka ng ₱10,000 sa pintura pero mas maayos ang bagong umuupa!", cashDeltaPesos = -10_000, looksDelta = 3, happinessDelta = 5)
+            )
+        ),
+        LifeEvent(
+            id = "paupahan_staycation_boom",
+            title = "Holiday Staycation Peak Season!",
+            category = EventCategory.HUSTLE,
+            storyTaglish = "Fully booked ang mga paupahan mo dahil sa long weekend at concert malapit sa area!",
+            choices = listOf(
+                EventChoice("c1", "Mag-offer ng Welcome Basket & Free Wi-Fi", "5-star review! Dagdag +₱16,000 extra booking income ngayong season!", cashDeltaPesos = 16_000, happinessDelta = 8, smartsDelta = 2),
+                EventChoice("c2", "I-save sa emergency maintenance fund", "Handa ang property mo sa ulan at tag-init! +₱9,000 net profit.", cashDeltaPesos = 9_000, smartsDelta = 4, happinessDelta = 4)
+            )
+        )
+    )
+
+    private fun petEvents(pet: PetCompanion): List<LifeEvent> = listOf(
+        LifeEvent(
+            id = "pet_akyat_bahay",
+            title = if (pet.type.guardsHouse) "Heroic ${pet.name}! Akyat-Bahay Foiled!" else "Viral Moment ni ${pet.name}!",
+            category = EventCategory.LIFE,
+            storyTaglish = if (pet.type.guardsHouse) {
+                "May gumagapang na akyat-bahay sa bakod ng 2 AM! Biglang tumahol nang malakas si ${pet.name} at hinabol ang magnanakaw!"
+            } else {
+                "Nag-video ka kay ${pet.name} habang natutulog sa ibabaw ng laptop mo — biglang nag-viral sa TikTok!"
+            },
+            choices = if (pet.type.guardsHouse) listOf(
+                EventChoice("c1", "Bigyan ng lechon manok treat si ${pet.name}!", "Good boy/girl ${pet.name}! Ligtas ang bahay at gamit mo, pinuri pa ng kapitbahay!", cashDeltaPesos = -350, happinessDelta = 12, familyDelta = 6),
+                EventChoice("c2", "I-report sa Barangay Tanod para mas safe", "Rumesponde agad ang tanod at nag-patrol sa kalye niyo!", happinessDelta = 8, smartsDelta = 3)
+            ) else listOf(
+                EventChoice("c1", "Tanggapin ang pet food brand collab!", "Kumita si ${pet.name} ng ₱7,500 pang-cat/dog food niya buong taon!", cashDeltaPesos = 7_500, happinessDelta = 10, looksDelta = 4),
+                EventChoice("c2", "I-enjoy lang ang cute memories", "Good vibes lang buong linggo dahil kay ${pet.name}!", happinessDelta = 12, familyDelta = 5)
+            )
+        )
+    )
+
+    private fun schoolClubEvents(club: SchoolClubType): List<LifeEvent> = listOf(
+        LifeEvent(
+            id = "club_highlight_${club.name.lowercase()}",
+            title = when (club) {
+                SchoolClubType.BASKETBALL_VARSITY -> "UAAP / NCAA Championship Buzzer Beater!"
+                SchoolClubType.ESPORTS_TEAM -> "Campus MLBB / Esports Finals!"
+                SchoolClubType.BAND_THEATER -> "School Fair Battle of the Bands!"
+                SchoolClubType.STUDENT_COUNCIL -> "Student Council General Assembly!"
+                SchoolClubType.NONE -> "School Org Day!"
+            },
+            category = EventCategory.SCHOOL,
+            storyTaglish = when (club) {
+                SchoolClubType.BASKETBALL_VARSITY -> "Tabla ang score sa huling 5 segundo ng Finals! Nasa kamay mo ang bola at puno ang Araneta crowd!"
+                SchoolClubType.ESPORTS_TEAM -> "Game 5 na ng Grand Finals! Naka-stream sa Facebook Gaming at 15,000 ang nanonood!"
+                SchoolClubType.BAND_THEATER -> "Turn niyo na sa stage sa School Fair! May talent scout mula sa record label sa audience!"
+                SchoolClubType.STUDENT_COUNCIL -> "Nag-protesta ang mga estudyante sa mahal na canteen food — ikaw ang representative sa admin!"
+                SchoolClubType.NONE -> "Oras na para makisali sa school activities!"
+            },
+            choices = listOf(
+                EventChoice("c1", "Ibigay ang 110% clutch performance!", "PANALO! Trending ka sa buong campus at napansin ka ng pro scouts!", happinessDelta = 14, looksDelta = 8, smartsDelta = 5, healthDelta = 4),
+                EventChoice("c2", "I-share ang spotlight sa buong team/org", "Solid ang teamwork at lumakas ang respeto ng buong barkada sa'yo!", happinessDelta = 10, familyDelta = 6, smartsDelta = 5),
+                EventChoice("c3", "Mag-shoot ng vlog / backstage reel", "Dumami ang fans mo online at kumita pa ng konting sponsor prize (+₱4,000)!", cashDeltaPesos = 4_000, looksDelta = 6, happinessDelta = 8)
             )
         )
     )
