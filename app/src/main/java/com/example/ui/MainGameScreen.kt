@@ -511,9 +511,9 @@ fun MainGameScreen(
                                         onAcquireValidId = viewModel::acquireValidId,
                                         onSelectVehicle = viewModel::selectVehicle,
                                         onDepositMp2 = viewModel::depositMp2,
-                                        onWithdrawMp2 = viewModel::withdrawMp2,
+                                        onWithdrawMp2 = { amt -> viewModel.withdrawMp2(amt) },
                                         onDepositDigitalBank = viewModel::depositDigitalBank,
-                                        onWithdrawDigitalBank = viewModel::withdrawDigitalBank,
+                                        onWithdrawDigitalBank = { amt -> viewModel.withdrawDigitalBank(amt) },
                                         onBuyProperty = viewModel::buyProperty,
                                         onSellProperty = viewModel::sellProperty
                                     )

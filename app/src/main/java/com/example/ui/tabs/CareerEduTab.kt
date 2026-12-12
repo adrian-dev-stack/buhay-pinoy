@@ -113,8 +113,10 @@ fun CareerEduTab(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
+                        val studyLeft = extra.remainingUses("study", 2)
                         Button(
                             onClick = onStudyHard,
+                            enabled = !extra.isInJail && studyLeft > 0,
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = FiestaRoyalBlue),
                             modifier = Modifier
@@ -122,7 +124,7 @@ fun CareerEduTab(
                                 .height(48.dp)
                                 .testTag("study_hard_button")
                         ) {
-                            Text("Mag-aral (+Talino)")
+                            Text(if (studyLeft > 0) "Mag-aral ($studyLeft/2)" else "Aral Done (Next Yr)")
                         }
                         if (!life.tesdaCertified && life.age >= 17L) {
                             OutlinedButton(
@@ -133,7 +135,7 @@ fun CareerEduTab(
                                     .height(48.dp)
                                     .testTag("enroll_tesda_button")
                             ) {
-                                Text("TESDA (₱2.5k)")
+                                Text("TESDA (₱3.5k)")
                             }
                         }
                     }
@@ -217,7 +219,7 @@ fun CareerEduTab(
                                 Icon(Icons.Filled.Badge, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
                                 Spacer(Modifier.width(6.dp))
                                 Text(
-                                    "Mag-PRC Board Exam (₱8,000 Review)",
+                                    "Mag-PRC Board Exam (₱15,000 Review)",
                                     color = MaterialTheme.colorScheme.onSurface,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -348,8 +350,10 @@ fun CareerEduTab(
                     }
 
                     if (life.monthlySalaryPesos > 0L) {
+                        val raiseLeft = extra.remainingUses("raise", 1)
                         Button(
                             onClick = onWorkHarder,
+                            enabled = !extra.isInJail && raiseLeft > 0,
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = TropicalTeal),
                             modifier = Modifier
@@ -359,7 +363,10 @@ fun CareerEduTab(
                         ) {
                             Icon(Icons.Filled.TrendingUp, contentDescription = null)
                             Spacer(Modifier.width(6.dp))
-                            Text("Sipagan & Humingi ng Salary Increase")
+                            Text(
+                                if (raiseLeft > 0) "Sipagan & Humingi ng Raise (1x/yr)"
+                                else "Nag-request na ng Raise (Next Year Ulit)"
+                            )
                         }
                     }
 
@@ -382,7 +389,7 @@ fun CareerEduTab(
                                     style = MaterialTheme.typography.titleSmall
                                 )
                                 Text(
-                                    text = if (life.sariSariLevel == 0L) "Passive income buwan-buwan (₱15k puhunan)"
+                                    text = if (life.sariSariLevel == 0L) "Passive income buwan-buwan (₱20k puhunan)"
                                     else "Kita: ${formatPesos(life.sariSariMonthlyIncome())}/mo",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant

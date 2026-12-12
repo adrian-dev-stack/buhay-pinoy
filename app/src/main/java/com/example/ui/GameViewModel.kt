@@ -386,8 +386,8 @@ class GameViewModel(
             showFeedback(StatDeltaFeedback("May TESDA NC II Certificate ka na!", true))
             return
         }
-        if (current.cashPesos < 2_500L) {
-            showFeedback(StatDeltaFeedback("Kailangan ng ₱2,500 para sa TESDA assessment at tools.", false))
+        if (current.cashPesos < 3_500L) {
+            showFeedback(StatDeltaFeedback("Kailangan ng ₱3,500 para sa TESDA NC II assessment at tools.", false))
             return
         }
         _activeQuiz.value = PinoyQuizBank.buildTesdaAssessment()
@@ -408,8 +408,8 @@ class GameViewModel(
             showFeedback(StatDeltaFeedback("Walang PRC Board Exam ang kursong ${current.degree} sa Pilipinas!", false))
             return
         }
-        if (current.cashPesos < 8_000L) {
-            showFeedback(StatDeltaFeedback("Kailangan ₱8,000 para sa PRC Review Center at exam fee.", false))
+        if (current.cashPesos < 15_000L) {
+            showFeedback(StatDeltaFeedback("Kailangan ₱15,000 para sa PRC Review Center at exam fee.", false))
             return
         }
         _activeQuiz.value = PinoyQuizBank.buildPrcBoardExam(current.degree)
@@ -491,7 +491,7 @@ class GameViewModel(
                 return
             }
             if (current.cashPesos < ValidIdType.LTO_LICENSE.costPesos) {
-                showFeedback(StatDeltaFeedback("Kailangan ng ₱1,500 para sa LTO Exam & License.", false))
+                showFeedback(StatDeltaFeedback("Kailangan ng ₱2,500 para sa LTO TDC/PDC, Exam & License.", false))
                 return
             }
             _activeQuiz.value = PinoyQuizBank.buildLtoExam()
@@ -502,9 +502,9 @@ class GameViewModel(
 
     fun selectVehicle(tier: VehicleTier) = runLifeAction { PinoyWorldEngine.selectVehicle(it, tier) }
     fun depositMp2(amount: Long) = runLifeAction { PinoyWorldEngine.depositMp2(it, amount) }
-    fun withdrawMp2() = runLifeAction { PinoyWorldEngine.withdrawMp2(it) }
+    fun withdrawMp2(amount: Long = Long.MAX_VALUE) = runLifeAction { PinoyWorldEngine.withdrawMp2(it, amount) }
     fun depositDigitalBank(amount: Long) = runLifeAction { PinoyWorldEngine.depositDigitalBank(it, amount) }
-    fun withdrawDigitalBank() = runLifeAction { PinoyWorldEngine.withdrawDigitalBank(it) }
+    fun withdrawDigitalBank(amount: Long = Long.MAX_VALUE) = runLifeAction { PinoyWorldEngine.withdrawDigitalBank(it, amount) }
     fun joinPaluwagan() = runLifeAction { PinoyWorldEngine.joinPaluwagan(it) }
     fun openExtraNegosyo(type: ExtraNegosyoType) = runLifeAction { PinoyWorldEngine.openExtraNegosyo(it, type) }
     fun postVlog() = runLifeAction { PinoyWorldEngine.postVlog(it) }
@@ -516,8 +516,11 @@ class GameViewModel(
         if (!current.alive) return
         val res = PinoyWorldEngine.commitCrime(current, crime)
         if (res.pendingArrest != null) {
+            val marked = current.copy(
+                journalEntries = current.withExtraState(current.extraState().withActionUsed("crime"))
+            )
+            persistLifeUpdate(marked, res.actionOutcome.feedback)
             _pendingArrest.value = res.pendingArrest
-            showFeedback(res.actionOutcome.feedback)
         } else {
             if (res.actionOutcome.updatedLife != current) {
                 persistLifeUpdate(res.actionOutcome.updatedLife, res.actionOutcome.feedback)

@@ -127,14 +127,14 @@ enum class RelationshipAction(
     CONVERSATION("Kausapin / Chismis"),
     SPEND_TIME("Mag-Bonding / Lakad"),
     COMPLIMENT("Puriin / Lambing"),
-    GIVE_GIFT("Bigyan ng Regalo", 1_500L),
+    GIVE_GIFT("Bigyan ng Regalo", 1_000L),
     ASK_MONEY("Humingi ng Pera / Pautang"),
     ARGUE("Makipag-Away / Asarin"),
-    DATE("Mag-Date (Samgyup/Sine)", 1_500L),
-    PROPOSE("Mag-Propose (Singsing)", 15_000L),
-    MARRY_CIVIL("Civil Wedding", 15_000L),
-    MARRY_CHURCH("Church & Lechon Kasal", 65_000L),
-    HAVE_BABY("Magka-Baby (Hospital)", 20_000L),
+    DATE("Mag-Date (Samgyup/Sine)", 1_800L),
+    PROPOSE("Mag-Propose (Singsing)", 25_000L),
+    MARRY_CIVIL("Civil Wedding", 25_000L),
+    MARRY_CHURCH("Church & Lechon Kasal", 180_000L),
+    HAVE_BABY("Magka-Baby (Hospital)", 45_000L),
     BREAK_UP("Makipag-Hiwalay"),
     VISIT_GRAVE("Mag-alay ng Bulaklak")
 }
@@ -163,19 +163,19 @@ enum class DoctorOption(
     ),
     PRIVATE_CLINIC(
         label = "Private Clinic / Doktor",
-        costPesos = 1_800L,
-        subtitle = "Konsulta sa doktor, reseta, at kumpletong gamot.",
+        costPesos = 1_200L,
+        subtitle = "Konsulta sa doktor (₱600–₱800) at kumpletong reseta.",
         healthHint = "+20 to +28 Health"
     ),
     PRIVATE_HOSPITAL(
         label = "Private Hospital Executive Care",
-        costPesos = 8_500L,
+        costPesos = 12_000L,
         subtitle = "Lab tests, specialist, at mabilis na recovery pag malala.",
         healthHint = "+38 to +50 Health"
     ),
     ALBULARYO(
         label = "Albularyo / Hilot sa Kanto",
-        costPesos = 300L,
+        costPesos = 250L,
         subtitle = "Baka gumaling sa tawas at hilot... o baka mas lumala!",
         healthHint = "Risky: +16 or -6 Health"
     )
@@ -215,11 +215,11 @@ enum class ValidIdType(
     val benefitSummary: String
 ) {
     NATIONAL_ID("National ID (PhilSys)", 0L, "Libre — 3 taon bago plastic card pero valid kahit papel!"),
-    PHILHEALTH("PhilHealth Member", 500L, "40% discount sa Private Clinic at Private Hospital!"),
-    SSS("SSS Member", 600L, "₱8,500/mo SSS Pension pagtuntong ng Edad 60+!"),
-    PAGIBIG("Pag-IBIG Fund", 400L, "Unlock Pag-IBIG MP2 (7%/yr) + ₱30k discount sa Bahay!"),
-    LTO_LICENSE("LTO Driver's License", 1_500L, "Kailangan ng LTO Exam Quiz — unlock Motor at Kotse!"),
-    PASSPORT("DFA Passport", 1_200L, "Kailangan bago makapag-apply sa OFW jobs abroad!");
+    PHILHEALTH("PhilHealth Member", 500L, "40% discount sa Private Clinic, Hospital & Baby Delivery!"),
+    SSS("SSS Member", 760L, "₱8,500/mo SSS Pension pagtuntong ng Edad 60+!"),
+    PAGIBIG("Pag-IBIG Fund", 200L, "Unlock Pag-IBIG MP2 (7%/yr) + ₱50k discount sa Bahay!"),
+    LTO_LICENSE("LTO Driver's License", 2_500L, "TDC/PDC + LTO Exam Quiz — unlock Motor at Kotse!"),
+    PASSPORT("DFA Passport", 1_200L, "Kailangan para sa OFW jobs at international travel!");
 
     companion object {
         fun fromRaw(raw: String): ValidIdType? = entries.firstOrNull { it.name == raw }
@@ -234,9 +234,9 @@ enum class VehicleTier(
     val description: String
 ) {
     COMMUTE("Jeepney / MRT Commuter", 0L, 0L, 0, "Tipid pero ingat sa 3-hour EDSA traffic at siksikan."),
-    SCOOTER("Motorcycle (NMAX / Click)", 78_000L, 1_800L, 3, "Iwas traffic! +₱6,000/mo bonus kapag Delivery Rider."),
-    USED_SEDAN("Used Sedan (Vios / Wigo)", 320_000L, 5_500L, 6, "Aircon sa biyahe, pogi sa date at family outing!"),
-    SUV("Brand New SUV (Fortuner)", 1_450_000L, 12_000L, 10, "Big-time sa subdivision! Malakas sa porma at gas.");
+    SCOOTER("Motorcycle (Click / NMAX)", 95_000L, 2_200L, 3, "Iwas traffic! +₱6,000/mo bonus kapag Delivery Rider."),
+    USED_SEDAN("Used Sedan (Vios / Wigo)", 420_000L, 8_500L, 6, "Aircon sa biyahe, gas/PMS & parking ready!"),
+    SUV("Brand New SUV (Fortuner)", 1_950_000L, 18_000L, 10, "Big-time sa subdivision! Malakas sa porma, gas at toll.");
 
     fun resaleValuePesos(): Long = (purchasePricePesos * 0.65).toLong()
 
@@ -252,10 +252,10 @@ enum class ExtraNegosyoType(
     val description: String
 ) {
     NONE("Wala pa", 0L, 0L, "Magbukas ng dagdag na Pinoy business bukod sa Sari-Sari Store."),
-    PARES_STALL("Pares Overload / Tapsilogan", 35_000L, 11_000L, "Pila ang riders at estudyante gabi-gabi!"),
-    MILK_TEA_CART("Iced Coffee / Milk Tea Cart", 65_000L, 19_000L, "Patok sa Gen Z malapit sa school at BPO!"),
-    PISO_NET("Piso-Net / Computer Shop", 90_000L, 24_000L, "Puno ng mga kabataan tuwing walang pasok!"),
-    WATER_STATION("Water Refilling Station", 140_000L, 34_000L, "Araw-araw kailangan ng buong barangay — steady income!");
+    PARES_STALL("Pares Overload / Tapsilogan", 45_000L, 12_000L, "Pila ang riders at estudyante gabi-gabi!"),
+    MILK_TEA_CART("Iced Coffee / Milk Tea Cart", 85_000L, 18_000L, "Patok sa Gen Z malapit sa school at BPO!"),
+    PISO_NET("Piso-Net / Computer Shop", 120_000L, 24_000L, "Puno ng mga kabataan tuwing walang pasok!"),
+    WATER_STATION("Water Refilling Station", 220_000L, 38_000L, "Araw-araw kailangan ng buong barangay — steady income!");
 
     fun assetValuePesos(): Long = (setupCostPesos * 0.75).toLong()
 
@@ -327,30 +327,30 @@ enum class RealEstateType(
 ) {
     BEDSPACE_UNIT(
         label = "Paupahang Kwarto / Bedspace",
-        purchasePricePesos = 120_000L,
-        monthlyRentPesos = 4_800L,
+        purchasePricePesos = 350_000L,
+        monthlyRentPesos = 5_500L,
         appreciationRatePerYear = 0.05,
         description = "Malapit sa sakayan — laging may estudyante o worker na umuupa!"
     ),
     PROVINCE_FARM_LOT(
         label = "Farm Lot & Kubo sa Probinsya",
-        purchasePricePesos = 280_000L,
-        monthlyRentPesos = 9_500L,
+        purchasePricePesos = 650_000L,
+        monthlyRentPesos = 11_000L,
         appreciationRatePerYear = 0.065,
         description = "Tahimik na lupa — may ani at tumataas ang zonal value taon-taon!"
     ),
     STUDIO_CONDO(
-        label = "Studio Condo (BGC / QC)",
-        purchasePricePesos = 950_000L,
-        monthlyRentPesos = 26_000L,
-        appreciationRatePerYear = 0.075,
+        label = "Studio Condo (QC / Mandaluyong / BGC)",
+        purchasePricePesos = 2_800_000L,
+        monthlyRentPesos = 25_000L,
+        appreciationRatePerYear = 0.07,
         description = "Patok sa Airbnb staycation at BPO expats!"
     ),
     APARTMENT_BUILDING(
         label = "4-Door Apartment (Paupahan)",
-        purchasePricePesos = 2_400_000L,
-        monthlyRentPesos = 72_000L,
-        appreciationRatePerYear = 0.085,
+        purchasePricePesos = 5_500_000L,
+        monthlyRentPesos = 64_000L,
+        appreciationRatePerYear = 0.08,
         description = "Ultimate Pinoy retirement dream — taga-singil ka na lang ng renta!"
     );
 
@@ -369,7 +369,7 @@ data class OwnedProperty(
         repeat(yearsHeld.coerceIn(0, 50)) {
             value *= (1.0 + type.appreciationRatePerYear)
         }
-        return value.toLong().coerceAtMost(50_000_000L)
+        return value.toLong().coerceAtMost(80_000_000L)
     }
 }
 
@@ -385,25 +385,25 @@ enum class PetType(
         adoptionCostPesos = 500L,
         guardsHouse = true,
         defaultNames = listOf("Bantay", "Brownie", "Tagpi", "Blackie"),
-        description = "Loyal na bantay-bahay! Tinatakot ang akyat-bahay at sobrang lambing!"
+        description = "Loyal na bantay-bahay! Anti-rabies ready at tinatakot ang akyat-bahay!"
     ),
     PUSPIN(
         label = "Puspin (Pusang Pinoy Rescue)",
-        adoptionCostPesos = 300L,
+        adoptionCostPesos = 350L,
         guardsHouse = false,
         defaultNames = listOf("Mingming", "Muning", "Choco", "Kikay"),
         description = "Tipid sa pagkain, tagahuli ng daga, at stress-reliever pag-uwi!"
     ),
     SHIH_TZU(
         label = "Shih Tzu (Alagang Sosyalin)",
-        adoptionCostPesos = 12_000L,
+        adoptionCostPesos = 15_000L,
         guardsHouse = false,
         defaultNames = listOf("Princess", "Mochi", "Bella", "Snowy"),
         description = "Naka-diaper sa mall — lakas makadagdag ng Porma at Saya!"
     ),
     CORGI(
         label = "Corgi (BGC Fur Baby)",
-        adoptionCostPesos = 35_000L,
+        adoptionCostPesos = 45_000L,
         guardsHouse = true,
         defaultNames = listOf("Waffles", "Biscuit", "Milo", "Pandesal"),
         description = "Viral sa TikTok ang cute na lakad — +Saya at +Porma taon-taon!"
@@ -466,43 +466,43 @@ enum class TravelDestination(
 ) {
     BAGUIO_TAGAYTAY(
         label = "Baguio / Tagaytay Roadtrip",
-        costPesos = 6_500L,
+        costPesos = 8_500L,
         requiresPassport = false,
         happinessGain = 14,
         healthGain = 6,
         looksGain = 3,
         familyGain = 8,
-        description = "Bulalo, strawberry taho, at malamig na simoy ng hangin!"
+        description = "Gas/bus, transient, bulalo at strawberry taho!"
     ),
     BORACAY_SIARGAO(
         label = "Boracay / Siargao Beach Trip",
-        costPesos = 18_500L,
+        costPesos = 28_000L,
         requiresPassport = false,
         happinessGain = 22,
         healthGain = 10,
         looksGain = 8,
         familyGain = 10,
-        description = "White sand, sunset photos, at surfing — nakakawala ng burnout!"
+        description = "Roundtrip flight, 3D2N hotel, island hopping at sunset!"
     ),
     JAPAN_KOREA(
         label = "Japan / Korea / HK Trip",
-        costPesos = 68_000L,
+        costPesos = 85_000L,
         requiresPassport = true,
         happinessGain = 30,
         healthGain = 12,
         looksGain = 12,
         familyGain = 14,
-        description = "Kailangan ng DFA Passport! Cherry blossoms, ramen, at pasalubong!"
+        description = "Kailangan ng DFA Passport! Flights, visa, hotel, ramen at pasalubong!"
     ),
     EUROPE_USA(
         label = "Europe / USA Dream Tour",
-        costPesos = 185_000L,
+        costPesos = 280_000L,
         requiresPassport = true,
         happinessGain = 40,
         healthGain = 15,
         looksGain = 16,
         familyGain = 18,
-        description = "Ultimate travel flex! Eiffel Tower, Times Square, at luxury shopping!"
+        description = "Long-haul flight, visa, Eiffel Tower & Times Square bucket list!"
     )
 }
 
@@ -546,10 +546,16 @@ data class PinoyExtraState(
     val yearsAbroad: Int = 0,
     val hasDualCitizenship: Boolean = false,
     val travelsCount: Int = 0,
-    val milestones: Set<PinoyMilestone> = emptySet()
+    val milestones: Set<PinoyMilestone> = emptySet(),
+    val yearlyActions: Map<String, Int> = emptyMap()
 ) {
     val isInJail: Boolean get() = jailYearsLeft > 0
     val hasCriminalRecord: Boolean get() = criminalRecordCount > 0
+
+    fun actionUses(key: String): Int = yearlyActions[key] ?: 0
+    fun remainingUses(key: String, maxPerYear: Int): Int = (maxPerYear - actionUses(key)).coerceAtLeast(0)
+    fun withActionUsed(key: String): PinoyExtraState =
+        copy(yearlyActions = yearlyActions + (key to (actionUses(key) + 1)))
 }
 
 const val REL_META_PREFIX = "__REL_V1__|"
@@ -568,6 +574,10 @@ object ExtraStateCodec {
             "${p.type.name}:${cleanToken(p.name).take(20)}:${p.age.coerceIn(0, 30)}:${p.happiness.coerceIn(0, 100)}:${p.health.coerceIn(0, 100)}"
         }.orEmpty()
         val ms = state.milestones.joinToString(",") { it.name }
+        val act = state.yearlyActions.entries
+            .filter { it.value > 0 }
+            .take(30)
+            .joinToString(",") { "${cleanToken(it.key)}:${it.value}" }
         val parts = listOf(
             "ids=$ids",
             "veh=${state.vehicle.name}",
@@ -586,7 +596,8 @@ object ExtraStateCodec {
             "abroadY=${state.yearsAbroad.coerceAtLeast(0)}",
             "dual=${if (state.hasDualCitizenship) 1 else 0}",
             "trav=${state.travelsCount.coerceAtLeast(0)}",
-            "ms=$ms"
+            "ms=$ms",
+            "act=$act"
         )
         return "$EXT_META_PREFIX${parts.joinToString(";")}"
     }
@@ -639,6 +650,16 @@ object ExtraStateCodec {
             .mapNotNull { PinoyMilestone.fromRaw(it) }
             .toSet()
 
+        val yearlyActions = map["act"].orEmpty()
+            .split(",")
+            .filter { it.isNotBlank() }
+            .mapNotNull { entry ->
+                val segs = entry.split(":")
+                if (segs.size < 2) null else segs[0] to (segs[1].toIntOrNull()?.coerceAtLeast(0) ?: 0)
+            }
+            .filter { it.first.isNotBlank() && it.second > 0 }
+            .toMap()
+
         return PinoyExtraState(
             ownedIds = ownedIds,
             vehicle = VehicleTier.fromRaw(map["veh"].orEmpty()),
@@ -657,7 +678,8 @@ object ExtraStateCodec {
             yearsAbroad = map["abroadY"]?.toIntOrNull()?.coerceAtLeast(0) ?: 0,
             hasDualCitizenship = map["dual"] == "1",
             travelsCount = map["trav"]?.toIntOrNull()?.coerceAtLeast(0) ?: 0,
-            milestones = milestones
+            milestones = milestones,
+            yearlyActions = yearlyActions
         )
     }
 }
@@ -747,10 +769,10 @@ enum class HousingTier(
     val description: String
 ) {
     PARENTS_HOUSE("Bahay ng Magulang", 0L, 1, "Libre upa pero may kasamang sermon at utos."),
-    BEDSPACE("Bedspace / Boarding", 3_500L, -1, "Tipid sa upa malapit sa sakayan, shared CR."),
-    APARTMENT("Apartment (2BR)", 10_500L, 2, "May privacy at sariling kusina."),
-    CONDO("BGC / Makati Condo", 24_000L, 4, "Malapit sa opisina, may pool at gym."),
-    OWN_HOUSE("Sariling Bahay (Pag-IBIG)", 14_500L, 5, "Amortization pero habambuhay na investment.");
+    BEDSPACE("Bedspace / Boarding", 4_500L, -1, "Tipid sa upa malapit sa sakayan, shared CR."),
+    APARTMENT("Apartment (2BR)", 14_000L, 2, "May privacy at sariling kusina."),
+    CONDO("BGC / Makati Condo", 32_000L, 4, "Malapit sa opisina, may pool at gym."),
+    OWN_HOUSE("Sariling Bahay (Pag-IBIG)", 18_500L, 5, "Amortization pero habambuhay na investment.");
 
     companion object {
         fun fromRaw(raw: String): HousingTier =
@@ -764,10 +786,10 @@ enum class ElectricTier(
     val happinessPerYear: Int,
     val description: String
 ) {
-    TIPID_FAN("Tipid Mode (1 Fan)", 1_400L, -2, "Patay ilaw sa umaga, electric fan sa gabi."),
-    ELECTRIC_FAN("Standard Bahay", 3_200L, 0, "Ref, TV, at electric fan buong araw."),
-    AIRCON_NIGHT("Inverter Aircon (Gabi)", 5_800L, 2, "Presko ang tulog kahit summer sa Maynila."),
-    FULL_AIRCON("24/7 Aircon + Appliances", 10_500L, 4, "Malamig parang mall, pero nakakagulat ang Meralco!");
+    TIPID_FAN("Tipid Mode (1 Fan)", 1_500L, -2, "Patay ilaw sa umaga, electric fan sa gabi."),
+    ELECTRIC_FAN("Standard Bahay", 3_800L, 0, "Ref, TV, at electric fan buong araw."),
+    AIRCON_NIGHT("Inverter Aircon (Gabi)", 6_800L, 2, "Presko ang tulog kahit summer sa Maynila."),
+    FULL_AIRCON("24/7 Aircon + Appliances", 13_500L, 4, "Malamig parang mall, pero nakakagulat ang Meralco!");
 
     companion object {
         fun fromRaw(raw: String): ElectricTier =
@@ -798,9 +820,9 @@ enum class PadalaTier(
     val description: String
 ) {
     NONE("Walang Padala", 0L, -4, "Solo muna ang budget — baka magtampo sina Nanay."),
-    MODEST("Konting Tulong", 3_000L, 2, "Pang-grocery at gamot nina Mama at Papa."),
-    BREADWINNER("Full Breadwinner", 8_500L, 5, "Sagot mo ang bills at tuition ng kapatid."),
-    GENEROUS("Generous / Balikbayan", 18_000L, 9, "Buong angkan masaya — ikaw ang paborito sa reunion!");
+    MODEST("Konting Tulong", 3_500L, 2, "Pang-grocery at gamot nina Mama at Papa."),
+    BREADWINNER("Full Breadwinner", 10_000L, 5, "Sagot mo ang bills at tuition ng kapatid."),
+    GENEROUS("Generous / Balikbayan", 22_000L, 9, "Buong angkan masaya — ikaw ang paborito sa reunion!");
 
     companion object {
         fun fromRaw(raw: String): PadalaTier =
@@ -824,7 +846,7 @@ enum class EducationLevel(val label: String) {
 enum class SchoolType(val label: String, val yearlyTuitionPesos: Long) {
     PUBLIC("Public School", 0L),
     STATE_U("State University (Iskolar)", 4_000L),
-    PRIVATE("Private School", 42_000L);
+    PRIVATE("Private School", 65_000L);
 
     companion object {
         fun fromRaw(raw: String): SchoolType =
@@ -1072,13 +1094,13 @@ data class SavedLife(
             electric().monthlyPesos
         }
         val baseWater = when {
-            housing() == HousingTier.PARENTS_HOUSE -> 350L
-            housing() == HousingTier.BEDSPACE -> 300L
-            else -> 650L + (childrenCount * 150L)
+            housing() == HousingTier.PARENTS_HOUSE -> 450L
+            housing() == HousingTier.BEDSPACE -> 350L
+            else -> 850L + (childrenCount * 200L)
         }
         val water = (baseWater * seniorDiscount).toLong()
         val wifi = wifi().monthlyPesos
-        val baseFood = 4_200L + (childrenCount * 2_200L) + if (workingAbroad) 3_500L else 0L
+        val baseFood = 7_500L + (childrenCount * 3_500L) + if (workingAbroad) 8_000L else 0L
         val foodCommute = (baseFood * seniorDiscount).toLong()
         val padala = if (parentsAlive) padala().monthlyPesos else 0L
         val vehicleCost = extra.vehicle.monthlyCostPesos
@@ -1100,7 +1122,7 @@ data class SavedLife(
 
     fun netWorthPesos(): Long {
         val extra = extraState()
-        val houseEquity = if (housing() == HousingTier.OWN_HOUSE) 850_000L else 0L
+        val houseEquity = if (housing() == HousingTier.OWN_HOUSE) 2_500_000L else 0L
         val storeValue = sariSariLevel * 45_000L
         val investments = extra.mp2BalancePesos + extra.digitalBankPesos
         val assets = extra.vehicle.resaleValuePesos() + extra.extraNegosyo.assetValuePesos() + realEstatePortfolioValue()

@@ -245,13 +245,17 @@ fun FamilyTab(
                         }
                         OutlinedButton(
                             onClick = onHostFiesta,
+                            enabled = !extra.isInJail && extra.remainingUses("fiesta", 1) > 0,
                             shape = RoundedCornerShape(12.dp),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                             modifier = Modifier.testTag("host_fiesta_button")
                         ) {
                             Icon(Icons.Filled.Celebration, contentDescription = null, modifier = Modifier.size(15.dp), tint = ManilaSunGoldDark)
                             Spacer(Modifier.width(5.dp))
-                            Text("Fiesta ₱12k", style = MaterialTheme.typography.labelSmall)
+                            Text(
+                                if (extra.remainingUses("fiesta", 1) > 0) "Fiesta ₱25k" else "Fiesta Done",
+                                style = MaterialTheme.typography.labelSmall
+                            )
                         }
                     }
                 }
@@ -321,22 +325,30 @@ fun FamilyTab(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
+                            val careLeft = extra.remainingUses("pet_care", 2)
+                            val vetLeft = extra.remainingUses("pet_vet", 1)
                             Button(
                                 onClick = { onCareForPet(false) },
-                                enabled = !extra.isInJail && life.cashPesos >= 150L,
+                                enabled = !extra.isInJail && careLeft > 0 && life.cashPesos >= 450L,
                                 colors = ButtonDefaults.buttonColors(containerColor = PinoyAmber),
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Text("Pakain & Lakad ₱150", style = MaterialTheme.typography.labelSmall)
+                                Text(
+                                    if (careLeft > 0) "Pakain ₱450 ($careLeft/2)" else "Busog na",
+                                    style = MaterialTheme.typography.labelSmall
+                                )
                             }
                             OutlinedButton(
                                 onClick = { onCareForPet(true) },
-                                enabled = !extra.isInJail && life.cashPesos >= 1_200L,
+                                enabled = !extra.isInJail && vetLeft > 0 && life.cashPesos >= 1_800L,
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Text("Vet Checkup ₱1.2k", style = MaterialTheme.typography.labelSmall)
+                                Text(
+                                    if (vetLeft > 0) "Vet ₱1.8k" else "Vet Done",
+                                    style = MaterialTheme.typography.labelSmall
+                                )
                             }
                         }
                     } else {
@@ -1024,36 +1036,39 @@ fun HustleTab(
 
         if (!extra.isInJail) {
             item {
+                val vlogLeft = extra.remainingUses("vlog", 2)
                 PinoyActionCard(
                     icon = Icons.Filled.Videocam,
                     tint = JeepneyCrimson,
                     title = "Pinoy Vlogger Studio (${extra.vloggerFollowers} followers)",
-                    subtitle = "Mag-upload ng vlog! Lumalaki ang kita sa ads at brand deals habang dumadami followers!",
-                    buttonLabel = "Upload",
+                    subtitle = "Max 2x/yr • Lumalaki ang kita sa ads at brand deals habang dumadami followers!",
+                    buttonLabel = if (vlogLeft > 0) "Upload ($vlogLeft/2)" else "Done",
                     testTag = "post_vlog_button",
                     onClick = onPostVlog
                 )
             }
 
             item {
+                val liveLeft = extra.remainingUses("live", 2)
                 PinoyActionCard(
                     icon = Icons.Filled.Videocam,
                     tint = FiestaRoyalBlue,
                     title = "Online Live Selling ('Mine! Mine!')",
-                    subtitle = "Mag-live ng pre-loved clothes at snacks! Mas malaki kita kapag may Fiber Wi-Fi.",
-                    buttonLabel = "Go Live!",
+                    subtitle = "Max 2x/yr • Mag-live ng pre-loved clothes at snacks! Mas malaki kita sa Fiber Wi-Fi.",
+                    buttonLabel = if (liveLeft > 0) "Live ($liveLeft/2)" else "Done",
                     testTag = "live_selling_button",
                     onClick = onLiveOnlineSelling
                 )
             }
 
             item {
+                val palLeft = extra.remainingUses("paluwagan", 1)
                 PinoyActionCard(
                     icon = Icons.Filled.Groups,
                     tint = ManilaSunGoldDark,
                     title = "Paluwagan sa Opisina / Kanto (₱5,000)",
-                    subtitle = "78% chance manalo ng ₱9k–₱15k payout — pero 22% chance takbuhin ni Marites!",
-                    buttonLabel = "Sali ₱5k",
+                    subtitle = "1x/yr cycle • 78% chance manalo ng ₱8.5k–₱12.5k payout — pero 22% chance takbuhin ni Marites!",
+                    buttonLabel = if (palLeft > 0) "Sali ₱5k" else "Done",
                     testTag = "join_paluwagan_button",
                     onClick = onJoinPaluwagan
                 )
@@ -1083,13 +1098,13 @@ fun HustleTab(
                         ExtraNegosyoType.entries.filter { it != ExtraNegosyoType.NONE }.forEach { neg ->
                             val owned = extra.extraNegosyo == neg
                             Surface(
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 color = if (owned) PinoyGreen.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant
                             ) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
@@ -1124,6 +1139,7 @@ fun HustleTab(
 
             // Barangay Perya Color Game Mini-Game
             item {
+                val peryaLeft = extra.remainingUses("perya", 5)
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(20.dp),
@@ -1138,9 +1154,9 @@ fun HustleTab(
                             Icon(Icons.Filled.Casino, contentDescription = "Perya Color Game", tint = ManilaSunGoldDark)
                             Spacer(Modifier.width(10.dp))
                             Column {
-                                Text("Barangay Perya: Color Game (₱500)", style = MaterialTheme.typography.titleSmall)
+                                Text("Barangay Perya: Color Game (₱100 • $peryaLeft/5)", style = MaterialTheme.typography.titleSmall)
                                 Text(
-                                    text = "Pumili ng kulay — 1 match +₱500, Double +₱1,000, Triple +₱2,500!",
+                                    text = "Pumili ng kulay — 1 match +₱100, Double +₱200, Triple +₱300!",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -1153,6 +1169,7 @@ fun HustleTab(
                             peryaColors.forEach { (label, color) ->
                                 Button(
                                     onClick = { onPlayPeryaColorGame(label) },
+                                    enabled = peryaLeft > 0,
                                     colors = ButtonDefaults.buttonColors(containerColor = color),
                                     shape = RoundedCornerShape(12.dp),
                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
@@ -1171,36 +1188,39 @@ fun HustleTab(
             }
 
             item {
+                val lottoLeft = extra.remainingUses("lotto", 5)
                 PinoyActionCard(
                     icon = Icons.Filled.ConfirmationNumber,
                     tint = PinoyAmber,
-                    title = "Tumaya sa 6/58 Lotto (₱200)",
-                    subtitle = "Baka ikaw na ang susunod na ₱2.5M jackpot winner sa barangay!",
-                    buttonLabel = "Taya ₱200",
+                    title = "PCSO Ultra Lotto 6/58 (₱20 • $lottoLeft/5)",
+                    subtitle = "Tunay na presyo ng PCSO ticket! Baka ikaw na ang ₱50,000,000 jackpot winner!",
+                    buttonLabel = if (lottoLeft > 0) "Taya ₱20" else "Done",
                     testTag = "buy_lotto_button",
                     onClick = onBuyLotto
                 )
             }
 
             item {
+                val gymLeft = extra.remainingUses("gym", 2)
                 PinoyActionCard(
                     icon = Icons.Filled.FitnessCenter,
                     tint = PinoyGreen,
-                    title = "Gym & Health Check-up (₱1,500)",
-                    subtitle = "Alagaan ang katawan para mahaba ang buhay at iwas ospital (+12 Health, +5 Porma).",
-                    buttonLabel = "Workout",
+                    title = "Gym & Healthy Meal Prep (₱2,500 • $gymLeft/2)",
+                    subtitle = "Alagaan ang katawan laban sa aging & stress (+12 Health, +5 Porma).",
+                    buttonLabel = if (gymLeft > 0) "Workout" else "Done",
                     testTag = "gym_checkup_button",
                     onClick = onGymCheckup
                 )
             }
 
             item {
+                val ukayLeft = extra.remainingUses("ukay", 2)
                 PinoyActionCard(
                     icon = Icons.Filled.Checkroom,
                     tint = FiestaRoyalBlue,
-                    title = "Ukay-Ukay & Barbero Glow Up (₱1,200)",
-                    subtitle = "Budget-friendly OOTD makeover para pogi/ganda points (+11 Porma, +6 Saya).",
-                    buttonLabel = "Glow Up",
+                    title = "Ukay-Ukay & Barbero Glow Up (₱900 • $ukayLeft/2)",
+                    subtitle = "₱250 barbero + ₱650 ukay OOTD makeover (+11 Porma, +6 Saya).",
+                    buttonLabel = if (ukayLeft > 0) "Glow Up" else "Done",
                     testTag = "ukay_glowup_button",
                     onClick = onUkayGlowUp
                 )

@@ -199,7 +199,8 @@ object PinoyLifeEngine {
         var monthlySalary = life.monthlySalaryPesos
         var careerYears = life.careerYears
         var parentsAlive = life.parentsAlive
-        var extra = life.extraState()
+        // Reset per-year anti-spam cooldowns cleanly on every new birthday (+1 Taon)!
+        var extra = life.extraState().copy(yearlyActions = emptyMap())
 
         // 0. Jail sentence countdown
         if (extra.isInJail) {
@@ -362,10 +363,12 @@ object PinoyLifeEngine {
             }
             if (monthlySalary > 0L) {
                 careerYears += 1L
-                // Small yearly merit increase
+                // Realistic biennial merit increase capped at 3x base career salary
                 if (careerYears % 2L == 0L) {
-                    val raise = (monthlySalary * 0.06).toLong().coerceAtLeast(1_000L)
-                    monthlySalary += raise
+                    val baseSal = PinoyCatalog.careerById(careerId)?.monthlySalaryPesos ?: monthlySalary
+                    val maxSalary = (baseSal * 3L).coerceAtLeast(monthlySalary)
+                    val raise = (monthlySalary * 0.05).toLong().coerceIn(800L, 12_000L)
+                    monthlySalary = (monthlySalary + raise).coerceAtMost(maxSalary)
                 }
             }
         } else {
@@ -485,7 +488,7 @@ object PinoyLifeEngine {
             }
         }
 
-        // 3. Relationships Aging (Parents, Siblings, Partner/Spouse, Kids, Barkada) & Natural Aging
+        // 3. Relationships Aging & Realistic Annual Stat Dynamics (Every Age!)
         val relYear = PinoyRelationshipEngine.ageUpRelationships(
             life = life,
             newAge = newAge.toInt(),
@@ -497,16 +500,53 @@ object PinoyLifeEngine {
         familyTies += relYear.familyTiesDelta
         cash += relYear.inheritancePesos
 
-        if (!extra.isInJail && extra.vehicle.looksPerYear > 0) {
-            looks += (extra.vehicle.looksPerYear / 2).coerceAtLeast(1)
-        }
+        // Realistic natural wear-and-tear, work stress, aging & lifestyle drift so +1 Taon always feels alive!
+        val isHighStressJob = careerId.startsWith("BPO") || careerId == "DELIVERY_RIDER" || careerId == "FAST_FOOD" || extra.isInJail
+        val hasCarComfort = !extra.isInJail && (extra.vehicle == com.example.model.VehicleTier.USED_SEDAN || extra.vehicle == com.example.model.VehicleTier.SUV)
 
-        if (newAge >= 55L) {
-            health -= Random.nextInt(1, 5)
-            looks -= Random.nextInt(1, 3)
-        }
-        if (newAge >= 70L) {
-            health -= Random.nextInt(2, 6)
+        when {
+            newAge < 18L -> {
+                health += Random.nextInt(-2, 3)
+                happiness += Random.nextInt(-3, 4)
+                looks += Random.nextInt(-2, 3)
+                smarts += Random.nextInt(1, 3)
+            }
+            else -> {
+                // Health: commute, work stress, and natural aging across all adult stages
+                val baseHealthDrain = when {
+                    newAge >= 70L -> Random.nextInt(7, 13)
+                    newAge >= 50L -> Random.nextInt(5, 10)
+                    newAge >= 30L -> Random.nextInt(3, 7)
+                    else -> Random.nextInt(2, 5)
+                }
+                val jobDrain = if (isHighStressJob) Random.nextInt(2, 4) else if (monthlySalary > 0L) 1 else 0
+                val comfortOffset = if (hasCarComfort) 1 else 0
+                health -= (baseHealthDrain + jobDrain - comfortOffset).coerceAtLeast(1)
+
+                // Happiness: adulting bills & work fatigue offset by housing, pet, and family
+                val adultStress = Random.nextInt(4, 8)
+                happiness -= adultStress
+                val isUnemployedNoIncome = !extra.isInJail && newAge >= 22L && monthlySalary == 0L &&
+                    life.sariSariLevel == 0L && extra.extraNegosyo == com.example.model.ExtraNegosyoType.NONE &&
+                    extra.properties.isEmpty() && edu != EducationLevel.COLLEGE
+                if (isUnemployedNoIncome) {
+                    happiness -= 5
+                }
+
+                // Smarts: slight natural rust if not studying/reading regularly
+                if (edu != EducationLevel.COLLEGE && newAge >= 24L) {
+                    val skilledJob = careerId in setOf("SOFTWARE_DEV", "PRC_PRO", "CORP_ANALYST", "BPO_TL", "SENATOR", "CITY_MAYOR")
+                    smarts += if (skilledJob) Random.nextInt(-2, 2) else -Random.nextInt(1, 4)
+                }
+
+                // Looks: natural grooming & aging upkeep drift (motivates Barbero/Ukay/Gym!)
+                val looksDrift = Random.nextInt(2, 5) + if (newAge >= 40L) Random.nextInt(1, 3) else 0
+                val vehicleBoost = if (!extra.isInJail && extra.vehicle.looksPerYear > 0) (extra.vehicle.looksPerYear / 3).coerceAtLeast(1) else 0
+                looks = looks - looksDrift + vehicleBoost
+
+                // Family Ties: busy adulting naturally drifts slightly unless sending padala or bonding
+                familyTies -= Random.nextInt(2, 5)
+            }
         }
 
         // Clamp stats
@@ -568,11 +608,25 @@ object PinoyLifeEngine {
             null
         }
 
+        val dHealth = (updated.health - life.health).toInt()
+        val dHappy = (updated.happiness - life.happiness).toInt()
+        val dSmarts = (updated.smarts - life.smarts).toInt()
+        val dLooks = (updated.looks - life.looks).toInt()
+        val dFamily = (updated.familyTies - life.familyTies).toInt()
+        val statSummary = buildList {
+            if (dHealth != 0) add("Health ${signed(dHealth)}")
+            if (dHappy != 0) add("Saya ${signed(dHappy)}")
+            if (dSmarts != 0) add("Talino ${signed(dSmarts)}")
+            if (dLooks != 0) add("Porma ${signed(dLooks)}")
+            if (dFamily != 0) add("Pamilya ${signed(dFamily)}")
+        }.take(3).joinToString(", ")
+
         val badgeNote = unlockedBadges.firstOrNull()?.let { " • Medalya: ${it.title}!" } ?: ""
+        val statPart = if (statSummary.isNotBlank()) " • $statSummary" else ""
         val fbText = if (!alive) {
             "Paalam, ${life.characterName} (Edad $newAge)"
         } else {
-            "Edad $newAge • Cash: ${formatPesos(updated.cashPesos)}$badgeNote"
+            "Edad $newAge$statPart • Cash: ${formatPesos(updated.cashPesos)}$badgeNote"
         }
 
         return YearAdvanceOutcome(
@@ -633,7 +687,7 @@ object PinoyLifeEngine {
     fun updateHousing(life: SavedLife, tier: HousingTier): ActionOutcome {
         val extra = life.extraState()
         val hasPagIbig = ValidIdType.PAGIBIG in extra.ownedIds
-        val ownHouseDown = if (hasPagIbig) 90_000L else 120_000L
+        val ownHouseDown = if (hasPagIbig) 100_000L else 150_000L
         if (tier == HousingTier.OWN_HOUSE && life.cashPesos < ownHouseDown && life.housing() != HousingTier.OWN_HOUSE) {
             return ActionOutcome(
                 life,
@@ -755,13 +809,18 @@ object PinoyLifeEngine {
     // --- EDUCATION & CAREER ACTIONS ---
 
     fun studyHard(life: SavedLife): ActionOutcome {
+        val extra = life.extraState()
+        if (extra.isInJail) return ActionOutcome(life, StatDeltaFeedback("Sa jail library ka mag-aral habang nakakulong!", false))
+        if (extra.remainingUses("study", 2) <= 0) {
+            return ActionOutcome(life, StatDeltaFeedback("Brain-overload na! Max 2x review/aral kada taon — mag-+1 Taon muna!", false))
+        }
         val gain = Random.nextInt(4, 9)
         val log = JournalEntry(life.age.toInt(), EventCategory.SCHOOL, "Nag-aral nang mabuti at nag-review sa library (+$gain Talino).").encode()
         return ActionOutcome(
             life.copy(
                 smarts = (life.smarts + gain).coerceIn(0L, 100L),
                 happiness = (life.happiness - 2).coerceIn(0L, 100L),
-                journalEntries = life.appendJournal(log)
+                journalEntries = life.withExtraState(extra.withActionUsed("study"), log)
             ),
             StatDeltaFeedback("+$gain Talino • -2 Saya", true)
         )
@@ -911,9 +970,9 @@ object PinoyLifeEngine {
                 StatDeltaFeedback("Bagsak sa TESDA Assessment ($score/$total) • Subok ulit!", false)
             )
         }
-        val cost = 2_500L
+        val cost = 3_500L
         if (life.cashPesos < cost) {
-            return ActionOutcome(life, StatDeltaFeedback("Kailangan ng ₱2,500 para sa TESDA assessment at tools.", false))
+            return ActionOutcome(life, StatDeltaFeedback("Kailangan ng ₱3,500 para sa TESDA NC II assessment at tools.", false))
         }
         val log = JournalEntry(
             life.age.toInt(),
@@ -948,9 +1007,9 @@ object PinoyLifeEngine {
         if (!PinoyCatalog.degreeHasPrcBoard(life.degree)) {
             return ActionOutcome(life, StatDeltaFeedback("Walang PRC Board Exam ang kursong ${life.degree} sa Pilipinas!", false))
         }
-        val reviewCost = 8_000L
+        val reviewCost = 15_000L
         if (life.cashPesos < reviewCost) {
-            return ActionOutcome(life, StatDeltaFeedback("Kailangan ₱8,000 para sa PRC Review Center at exam fee.", false))
+            return ActionOutcome(life, StatDeltaFeedback("Kailangan ₱15,000 para sa PRC Review Center at exam fee.", false))
         }
         val perfectBonus = if (passed && score == total) 4 else 0
         val logText = if (passed) {
@@ -1074,28 +1133,46 @@ object PinoyLifeEngine {
     }
 
     fun workHarderAndAskRaise(life: SavedLife): ActionOutcome {
+        val extra = life.extraState()
+        if (extra.isInJail) {
+            return ActionOutcome(life, StatDeltaFeedback("Nakakulong ka ngayon.", false))
+        }
         if (life.monthlySalaryPesos <= 0L) {
             return ActionOutcome(life, StatDeltaFeedback("Mag-apply muna sa trabaho sa Job Board!", false))
         }
-        val promoted = Random.nextInt(100) < (35 + life.smarts.toInt() / 2)
-        val raise = if (promoted) (life.monthlySalaryPesos * 0.15).toLong().coerceAtLeast(2_500L) else 0L
-        val log = JournalEntry(
-            life.age.toInt(),
-            EventCategory.WORK,
-            if (promoted) "Na-promote at may salary increase! +${formatPesos(raise)}/mo sa sahod mo!"
-            else "Nag-overtime ka buong buwan—nakita ni Boss ang sipag pero next cycle pa ang increase."
-        ).encode()
+        if (extra.remainingUses("raise", 1) <= 0) {
+            return ActionOutcome(life, StatDeltaFeedback("1x lang kada taon ang annual appraisal/raise request — mag-+1 Taon muna!", false))
+        }
+        val baseSal = PinoyCatalog.careerById(life.careerId)?.monthlySalaryPesos ?: life.monthlySalaryPesos
+        val maxSalary = (baseSal * 3L).coerceAtLeast(life.monthlySalaryPesos)
+        val atCap = life.monthlySalaryPesos >= maxSalary
+        val promoted = !atCap && Random.nextInt(100) < (38 + life.smarts.toInt() / 3)
+        val pct = Random.nextDouble(0.06, 0.11)
+        val rawRaise = if (promoted) (life.monthlySalaryPesos * pct).toLong().coerceIn(1_000L, 15_000L) else 0L
+        val finalSalary = (life.monthlySalaryPesos + rawRaise).coerceAtMost(maxSalary)
+        val actualRaise = (finalSalary - life.monthlySalaryPesos).coerceAtLeast(0L)
+        val nextExtra = extra.withActionUsed("raise")
+        val logText = when {
+            actualRaise > 0L -> "Annual Appraisal: Na-promote at may salary increase! +${formatPesos(actualRaise)}/mo sa sahod mo!"
+            atCap -> "Top pay band ka na sa posisyong ito (${formatPesos(life.monthlySalaryPesos)}/mo)! Mag-apply sa mas mataas na career sa Job Board!"
+            else -> "Nag-overtime ka buong buwan — nakita ni Boss ang sipag pero next year pa ang salary review."
+        }
+        val log = JournalEntry(life.age.toInt(), EventCategory.WORK, logText).encode()
         return ActionOutcome(
             life.copy(
-                monthlySalaryPesos = life.monthlySalaryPesos + raise,
-                health = (life.health - 4).coerceIn(0L, 100L),
-                happiness = (life.happiness + if (promoted) 9 else -2).coerceIn(0L, 100L),
+                monthlySalaryPesos = finalSalary,
+                health = (life.health - 5).coerceIn(0L, 100L),
+                happiness = (life.happiness + if (actualRaise > 0L) 8 else -2).coerceIn(0L, 100L),
                 smarts = (life.smarts + 2).coerceIn(0L, 100L),
-                journalEntries = life.appendJournal(log)
+                journalEntries = life.withExtraState(nextExtra, log)
             ),
             StatDeltaFeedback(
-                if (promoted) "Salary Increase +${formatPesos(raise)}/mo!" else "Walang raise muna, pero +2 Talino",
-                promoted
+                when {
+                    actualRaise > 0L -> "Annual Raise: +${formatPesos(actualRaise)}/mo! (-5 Health)"
+                    atCap -> "Max salary band na! Lipat ng mas mataas na career!"
+                    else -> "Walang raise ngayong taon (-5 Health, +2 Talino)"
+                },
+                actualRaise > 0L
             )
         )
     }
@@ -1109,11 +1186,11 @@ object PinoyLifeEngine {
             return ActionOutcome(life, StatDeltaFeedback("Max Level na ang Mini-Grocery & Piso-WiFi Hub mo!", true))
         }
         val cost = when (nextLevel.toInt()) {
-            1 -> 15_000L
-            2 -> 30_000L
-            3 -> 55_000L
-            4 -> 90_000L
-            else -> 140_000L
+            1 -> 20_000L
+            2 -> 40_000L
+            3 -> 75_000L
+            4 -> 125_000L
+            else -> 200_000L
         }
         if (life.cashPesos < cost) {
             return ActionOutcome(life, StatDeltaFeedback("Kailangan ng ${formatPesos(cost)} puhunan para sa Level $nextLevel.", false))
@@ -1145,6 +1222,11 @@ object PinoyLifeEngine {
     // --- PAMILYA & RELATIONSHIPS ACTIONS ---
 
     fun spendTimeWithFamily(life: SavedLife): ActionOutcome {
+        val extra = life.extraState()
+        if (extra.isInJail) return ActionOutcome(life, StatDeltaFeedback("Hintayin ang Araw ng Dalaw sa kulungan!", false))
+        if (extra.remainingUses("fam_bond", 2) <= 0) {
+            return ActionOutcome(life, StatDeltaFeedback("2x family bonding na ngayong taon — mag-+1 Taon muna!", false))
+        }
         val log = JournalEntry(
             life.age.toInt(),
             EventCategory.FAMILY,
@@ -1157,7 +1239,8 @@ object PinoyLifeEngine {
             ),
             familyBoost = 8,
             friendBoost = 0,
-            extraLogs = listOf(log)
+            extraLogs = listOf(log),
+            extraOverride = extra.withActionUsed("fam_bond")
         )
         return ActionOutcome(
             boosted,
@@ -1166,6 +1249,11 @@ object PinoyLifeEngine {
     }
 
     fun sendExtraPadala(life: SavedLife): ActionOutcome {
+        val extra = life.extraState()
+        if (extra.isInJail) return ActionOutcome(life, StatDeltaFeedback("Nakakulong ka ngayon.", false))
+        if (extra.remainingUses("padala", 2) <= 0) {
+            return ActionOutcome(life, StatDeltaFeedback("2x extra padala na ngayong taon — mag-+1 Taon muna!", false))
+        }
         val amount = 5_000L
         if (life.cashPesos < amount) {
             return ActionOutcome(life, StatDeltaFeedback("Kulang ang cash para sa ₱5,000 extra padala.", false))
@@ -1183,7 +1271,8 @@ object PinoyLifeEngine {
             ),
             familyBoost = 12,
             friendBoost = 0,
-            extraLogs = listOf(log)
+            extraLogs = listOf(log),
+            extraOverride = extra.withActionUsed("padala")
         )
         return ActionOutcome(
             boosted,
@@ -1192,14 +1281,19 @@ object PinoyLifeEngine {
     }
 
     fun hostBarangayFiesta(life: SavedLife): ActionOutcome {
-        val cost = 12_000L
+        val extra = life.extraState()
+        if (extra.isInJail) return ActionOutcome(life, StatDeltaFeedback("Nakakulong ka ngayon.", false))
+        if (extra.remainingUses("fiesta", 1) <= 0) {
+            return ActionOutcome(life, StatDeltaFeedback("Tapos na ang Barangay Fiesta ngayong taon (1/1) — next year ulit!", false))
+        }
+        val cost = 25_000L
         if (life.cashPesos < cost) {
-            return ActionOutcome(life, StatDeltaFeedback("Kailangan ₱12,000 pang-lechon at handaan sa Fiesta!", false))
+            return ActionOutcome(life, StatDeltaFeedback("Kailangan ₱25,000 pang-whole lechon, handaan at videoke sa Fiesta!", false))
         }
         val log = JournalEntry(
             life.age.toInt(),
             EventCategory.CULTURE,
-            "Nagpahanda ka ng lechon at videoke sa Barangay Fiesta! Buong angkan at barkada busog!"
+            "Nagpahanda ka ng whole lechon at videoke sa Barangay Fiesta (₱25,000)! Buong angkan at barkada busog!"
         ).encode()
         val boosted = PinoyRelationshipEngine.boostAllRelationships(
             life = life.copy(
@@ -1209,11 +1303,12 @@ object PinoyLifeEngine {
             ),
             familyBoost = 12,
             friendBoost = 12,
-            extraLogs = listOf(log)
+            extraLogs = listOf(log),
+            extraOverride = extra.withActionUsed("fiesta")
         )
         return ActionOutcome(
             boosted,
-            StatDeltaFeedback("Fiesta Hit! +15 Pamilya • +12 Barkada • +14 Saya", true)
+            StatDeltaFeedback("Fiesta Hit! -₱25,000 • +15 Pamilya • +14 Saya", true)
         )
     }
 
@@ -1245,12 +1340,17 @@ object PinoyLifeEngine {
     // --- HUSTLES & LIFESTYLE ACTIONS ---
 
     fun doLiveOnlineSelling(life: SavedLife): ActionOutcome {
+        val extra = life.extraState()
+        if (extra.isInJail) return ActionOutcome(life, StatDeltaFeedback("Nakakulong ka ngayon.", false))
         if (life.age < 16L) {
             return ActionOutcome(life, StatDeltaFeedback("Edad 16+ para mag-live selling!", false))
         }
-        val wifiBoost = if (life.wifi() == WifiTier.FIBER_PLAN) 1.4 else 1.0
-        val viral = Random.nextInt(100) < (25 + life.looks.toInt() / 3)
-        val profit = ((if (viral) Random.nextInt(6_000, 18_000) else Random.nextInt(1_500, 5_500)) * wifiBoost).toLong()
+        if (extra.remainingUses("live", 2) <= 0) {
+            return ActionOutcome(life, StatDeltaFeedback("Sold out na ang stocks mo ngayong taon (2/2) — mag-+1 Taon muna!", false))
+        }
+        val wifiBoost = if (life.wifi() == WifiTier.FIBER_PLAN) 1.35 else 1.0
+        val viral = Random.nextInt(100) < (22 + life.looks.toInt() / 4)
+        val profit = ((if (viral) Random.nextInt(5_000, 14_000) else Random.nextInt(1_200, 4_500)) * wifiBoost).toLong()
         val log = JournalEntry(
             life.age.toInt(),
             EventCategory.HUSTLE,
@@ -1260,83 +1360,98 @@ object PinoyLifeEngine {
         return ActionOutcome(
             life.copy(
                 cashPesos = life.cashPesos + profit,
-                health = (life.health - 3).coerceIn(0L, 100L),
-                happiness = (life.happiness + if (viral) 9 else 3).coerceIn(0L, 100L),
-                journalEntries = life.appendJournal(log)
+                health = (life.health - 4).coerceIn(0L, 100L),
+                happiness = (life.happiness + if (viral) 8 else 3).coerceIn(0L, 100L),
+                journalEntries = life.withExtraState(extra.withActionUsed("live"), log)
             ),
-            StatDeltaFeedback("Live Selling: +${formatPesos(profit)}!", true)
+            StatDeltaFeedback("Live Selling: +${formatPesos(profit)} • -4 Health", true)
         )
     }
 
     fun playPeryaColorGame(life: SavedLife, chosenColor: String): ActionOutcome {
-        val bet = 500L
+        val extra = life.extraState()
+        if (extra.isInJail) return ActionOutcome(life, StatDeltaFeedback("Nakakulong ka ngayon.", false))
+        if (extra.remainingUses("perya", 5) <= 0) {
+            return ActionOutcome(life, StatDeltaFeedback("Sarado na ang perya sa barangay ngayong taon (5/5 plays)!", false))
+        }
+        val bet = 100L
         if (life.cashPesos < bet) {
-            return ActionOutcome(life, StatDeltaFeedback("Kailangan ng ₱500 pampusta sa Perya Color Game!", false))
+            return ActionOutcome(life, StatDeltaFeedback("Kailangan ng ₱100 pampusta sa Perya Color Game!", false))
         }
         val colors = listOf("Pula", "Asul", "Dilaw", "Berde", "Puti", "Pink")
         val rolls = List(3) { colors.random() }
         val matches = rolls.count { it == chosenColor }
         val delta = when (matches) {
-            3 -> 2_500L
-            2 -> 1_000L
-            1 -> 500L
+            3 -> 300L
+            2 -> 200L
+            1 -> 100L
             else -> -bet
         }
         val rollStr = rolls.joinToString(" • ")
         val msg = when (matches) {
-            3 -> "TRIPLE $chosenColor SA PERYA!! ($rollStr) Panalo ka ng +₱2,500!"
-            2 -> "Double $chosenColor sa Color Game! ($rollStr) Panalo +₱1,000!"
-            1 -> "Tumama ng isang $chosenColor sa Color Game! ($rollStr) Panalo +₱500!"
-            else -> "Talo sa Color Game ($chosenColor vs $rollStr). Bawi na lang!"
+            3 -> "TRIPLE $chosenColor SA PERYA!! ($rollStr) Panalo ka ng +₱300!"
+            2 -> "Double $chosenColor sa Color Game! ($rollStr) Panalo +₱200!"
+            1 -> "Tumama ng isang $chosenColor sa Color Game! ($rollStr) Panalo +₱100!"
+            else -> "Talo sa Color Game ($chosenColor vs $rollStr). Bawi na lang (-₱100)!"
         }
         val log = JournalEntry(life.age.toInt(), EventCategory.CULTURE, msg).encode()
         val updated = PinoyWorldEngine.syncMilestones(
             life.copy(
                 cashPesos = life.cashPesos + delta,
-                happiness = (life.happiness + if (matches > 0) 4 + matches * 2 else -3).coerceIn(0L, 100L),
-                journalEntries = life.appendJournal(log)
+                happiness = (life.happiness + if (matches > 0) 3 + matches else -2).coerceIn(0L, 100L),
+                journalEntries = life.withExtraState(extra.withActionUsed("perya"), log)
             ),
             explicitUnlock = if (matches > 0) PinoyMilestone.MARITES_SURVIVOR else null
         ).first
         return ActionOutcome(
             updated,
             StatDeltaFeedback(
-                if (matches > 0) "Color Game ($rollStr): +${formatPesos(delta)}!" else "Talo ($rollStr) -₱500",
+                if (matches > 0) "Color Game ($rollStr): +${formatPesos(delta)}!" else "Talo ($rollStr) -₱100",
                 matches > 0
             )
         )
     }
 
     fun buyLotto658(life: SavedLife): ActionOutcome {
-        val ticketCost = 200L
-        if (life.cashPesos < ticketCost) {
-            return ActionOutcome(life, StatDeltaFeedback("Wala kang ₱200 pambili ng Lotto 6/58!", false))
+        val extra = life.extraState()
+        if (extra.isInJail) return ActionOutcome(life, StatDeltaFeedback("Nakakulong ka ngayon.", false))
+        if (extra.remainingUses("lotto", 5) <= 0) {
+            return ActionOutcome(life, StatDeltaFeedback("Max 5 PCSO Lotto 6/58 tickets kada taon — hinay-hinay lang!", false))
         }
-        val roll = Random.nextInt(1000)
+        val ticketCost = 20L
+        if (life.cashPesos < ticketCost) {
+            return ActionOutcome(life, StatDeltaFeedback("Wala kang ₱20 pambili ng PCSO Lotto 6/58!", false))
+        }
+        val roll = Random.nextInt(5000)
         val (prize, msg) = when {
-            roll == 777 -> 2_500_000L to "JACKPOT SA 6/58 LOTTO!! Nanalo ka ng ₱2,500,000! Libre mo na buong barangay!"
-            roll < 15 -> 25_000L to "Naka-4 numbers ka sa Lotto! Nanalo ka ng ₱25,000!"
-            roll < 90 -> 1_500L to "Balik-taya plus bonus! Nanalo ka ng ₱1,500 sa Lotto!"
-            else -> 0L to "Bokya ang numero mo sa 6/58 Lotto. Bawi next draw!"
+            roll == 777 -> 50_000_000L to "ULTRA LOTTO 6/58 JACKPOT!! Nanalo ka ng ₱50,000,000!! Libre mo na buong barangay!"
+            roll < 15 -> 25_000L to "Naka-5 numbers ka sa 6/58 Lotto! Nanalo ka ng ₱25,000!"
+            roll < 120 -> 2_000L to "Naka-4 numbers ka sa Lotto! Nanalo ka ng ₱2,000!"
+            roll < 500 -> 100L to "Naka-3 numbers (Balik-taya)! Nanalo ka ng ₱100 sa PCSO Lotto!"
+            else -> 0L to "Bokya ang numero mo sa PCSO 6/58 Lotto (₱20). Bawi next draw!"
         }
         val net = prize - ticketCost
         val log = JournalEntry(life.age.toInt(), EventCategory.HUSTLE, msg).encode()
         return ActionOutcome(
             life.copy(
-                cashPesos = life.cashPesos + net,
-                happiness = (life.happiness + if (prize > 0L) 12 else -2).coerceIn(0L, 100L),
-                journalEntries = life.appendJournal(log)
+                cashPesos = (life.cashPesos + net).coerceAtMost(999_999_999L),
+                happiness = (life.happiness + if (prize > 0L) 10 else -1).coerceIn(0L, 100L),
+                journalEntries = life.withExtraState(extra.withActionUsed("lotto"), log)
             ),
-            StatDeltaFeedback(if (prize > 0L) "Lotto Win! +${formatPesos(prize)}" else "Bokya sa Lotto (-₱200)", prize > 0L)
+            StatDeltaFeedback(if (prize > 0L) "PCSO Lotto Win! +${formatPesos(prize)}" else "Bokya sa Lotto (-₱20)", prize > 0L)
         )
     }
 
     fun visitDoctor(life: SavedLife, option: DoctorOption): ActionOutcome {
         if (!life.alive) return ActionOutcome(life, StatDeltaFeedback("Tapos na ang buhay na ito.", false))
+        val extra = life.extraState()
+        if (extra.remainingUses("doc", 2) <= 0) {
+            return ActionOutcome(life, StatDeltaFeedback("2x check-up/treatment na ngayong taon — magpahinga muna at mag-+1 Taon!", false))
+        }
         if (life.health >= 100L && option != DoctorOption.ALBULARYO) {
             return ActionOutcome(life, StatDeltaFeedback("Malakas ka na (100/100 Health)! Hindi mo pa kailangan magpa-doktor.", true))
         }
-        val hasPhilHealth = ValidIdType.PHILHEALTH in life.extraState().ownedIds
+        val hasPhilHealth = ValidIdType.PHILHEALTH in extra.ownedIds
         val discountedCost = if (hasPhilHealth && (option == DoctorOption.PRIVATE_CLINIC || option == DoctorOption.PRIVATE_HOSPITAL)) {
             (option.costPesos * 0.60).toLong()
         } else {
@@ -1405,44 +1520,54 @@ object PinoyLifeEngine {
                 cashPesos = newCash,
                 health = newHealth,
                 happiness = (life.happiness + happyDelta).coerceIn(0L, 100L),
-                journalEntries = life.appendJournal(log)
+                journalEntries = life.withExtraState(extra.withActionUsed("doc"), log)
             ),
             StatDeltaFeedback("${signed(healthDelta)} Health$costPart", positive)
         )
     }
 
     fun gymAndHealthCheckup(life: SavedLife): ActionOutcome {
-        val cost = 1_500L
-        if (life.cashPesos < cost) {
-            return ActionOutcome(life, StatDeltaFeedback("Kailangan ₱1,500 para sa gym at check-up.", false))
+        val extra = life.extraState()
+        if (extra.isInJail) return ActionOutcome(life, StatDeltaFeedback("Sa selda ka mag-workout habang nakakulong!", false))
+        if (extra.remainingUses("gym", 2) <= 0) {
+            return ActionOutcome(life, StatDeltaFeedback("Overtrained na ang katawan (2/2 gym sessions/yr) — mag-+1 Taon muna!", false))
         }
-        val log = JournalEntry(life.age.toInt(), EventCategory.LIFE, "Nag-workout, nagpa-checkup, at umiwas sa sobrang matamis!").encode()
+        val cost = 2_500L
+        if (life.cashPesos < cost) {
+            return ActionOutcome(life, StatDeltaFeedback("Kailangan ₱2,500 para sa gym membership & healthy meal prep.", false))
+        }
+        val log = JournalEntry(life.age.toInt(), EventCategory.LIFE, "Nag-gym, nag-meal prep, at umiwas sa sobrang matamis (₱2,500)!").encode()
         return ActionOutcome(
             life.copy(
                 cashPesos = life.cashPesos - cost,
                 health = (life.health + 12).coerceIn(0L, 100L),
                 looks = (life.looks + 5).coerceIn(0L, 100L),
                 happiness = (life.happiness + 4).coerceIn(0L, 100L),
-                journalEntries = life.appendJournal(log)
+                journalEntries = life.withExtraState(extra.withActionUsed("gym"), log)
             ),
-            StatDeltaFeedback("+12 Kalusugan • +5 Porma • -₱1,500", true)
+            StatDeltaFeedback("+12 Kalusugan • +5 Porma • -₱2,500", true)
         )
     }
 
     fun ukayGlowUp(life: SavedLife): ActionOutcome {
-        val cost = 1_200L
-        if (life.cashPesos < cost) {
-            return ActionOutcome(life, StatDeltaFeedback("Kailangan ₱1,200 para sa ukay-ukay at haircut glow up.", false))
+        val extra = life.extraState()
+        if (extra.isInJail) return ActionOutcome(life, StatDeltaFeedback("Nakakulong ka ngayon.", false))
+        if (extra.remainingUses("ukay", 2) <= 0) {
+            return ActionOutcome(life, StatDeltaFeedback("Puno na ang closet mo ngayong taon (2/2 glow-ups) — mag-+1 Taon muna!", false))
         }
-        val log = JournalEntry(life.age.toInt(), EventCategory.CULTURE, "Nag-ukay hunting at nagpagupit sa barbero — bagong porma!").encode()
+        val cost = 900L
+        if (life.cashPesos < cost) {
+            return ActionOutcome(life, StatDeltaFeedback("Kailangan ₱900 para sa barbero at ukay-ukay OOTD glow up.", false))
+        }
+        val log = JournalEntry(life.age.toInt(), EventCategory.CULTURE, "Nag-ukay hunting at nagpagupit sa barbero (₱900) — bagong porma!").encode()
         return ActionOutcome(
             life.copy(
                 cashPesos = life.cashPesos - cost,
                 looks = (life.looks + 11).coerceIn(0L, 100L),
                 happiness = (life.happiness + 6).coerceIn(0L, 100L),
-                journalEntries = life.appendJournal(log)
+                journalEntries = life.withExtraState(extra.withActionUsed("ukay"), log)
             ),
-            StatDeltaFeedback("Glow Up! +11 Porma • +6 Saya", true)
+            StatDeltaFeedback("Glow Up! +11 Porma • +6 Saya • -₱900", true)
         )
     }
 

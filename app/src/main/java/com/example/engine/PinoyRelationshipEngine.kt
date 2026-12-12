@@ -6,10 +6,12 @@ import com.example.model.FamilyTier
 import com.example.model.JournalEntry
 import com.example.model.PadalaTier
 import com.example.model.PersonRelationship
+import com.example.model.PinoyExtraState
 import com.example.model.RelationshipAction
 import com.example.model.RelationshipRole
 import com.example.model.SavedLife
 import com.example.model.StatDeltaFeedback
+import com.example.model.ValidIdType
 import com.example.model.formatPesos
 import java.util.UUID
 import kotlin.math.roundToInt
@@ -435,6 +437,11 @@ object PinoyRelationshipEngine {
 
     fun makeNewFriend(life: SavedLife): ActionOutcome {
         if (!life.alive) return ActionOutcome(life, StatDeltaFeedback("Tapos na ang buhay na ito.", false))
+        val extra = life.extraState()
+        if (extra.isInJail) return ActionOutcome(life, StatDeltaFeedback("Nakakulong ka ngayon.", false))
+        if (extra.remainingUses("friend", 2) <= 0) {
+            return ActionOutcome(life, StatDeltaFeedback("Max 2 bagong tropa lang kada taon — mag-+1 Taon muna!", false))
+        }
         val people = resolveRelationships(life).toMutableList()
         if (people.count { it.alive && (it.role == RelationshipRole.FRIEND || it.role == RelationshipRole.COWORKER) } >= 6) {
             return ActionOutcome(life, StatDeltaFeedback("Ang dami mo nang barkada! Alagaan muna sila.", false))
@@ -468,7 +475,8 @@ object PinoyRelationshipEngine {
         val updated = syncLifeWithRelationships(
             life = life.copy(happiness = (life.happiness + 6).coerceIn(0L, 100L)),
             people = people,
-            extraLogs = listOf(log)
+            extraLogs = listOf(log),
+            extraOverride = extra.withActionUsed("friend")
         )
         return ActionOutcome(updated, StatDeltaFeedback("Bagong ${role.label}: $fullName! +6 Saya", true))
     }
@@ -479,6 +487,7 @@ object PinoyRelationshipEngine {
         action: RelationshipAction
     ): ActionOutcome {
         if (!life.alive) return ActionOutcome(life, StatDeltaFeedback("Tapos na ang buhay na ito.", false))
+        val extra = life.extraState()
         val people = resolveRelationships(life).toMutableList()
         val idx = people.indexOfFirst { it.id == personId }
         if (idx == -1) return ActionOutcome(life, StatDeltaFeedback("Hindi makita ang taong ito.", false))
@@ -488,10 +497,32 @@ object PinoyRelationshipEngine {
             return ActionOutcome(life, StatDeltaFeedback("Pumanaw na si ${target.name}. Bisitahin na lang ang puntod niya.", false))
         }
 
-        val cost = action.costPesos
+        val isMilestoneAction = action in setOf(
+            RelationshipAction.PROPOSE,
+            RelationshipAction.MARRY_CIVIL,
+            RelationshipAction.MARRY_CHURCH,
+            RelationshipAction.HAVE_BABY,
+            RelationshipAction.BREAK_UP
+        )
+        val relActionKey = "r_${target.id.take(12)}"
+        if (!isMilestoneAction && extra.remainingUses(relActionKey, 2) <= 0) {
+            return ActionOutcome(
+                life,
+                StatDeltaFeedback("Nakipag-bonding ka na kay ${target.name} nang 2x ngayong taon — mag-+1 Taon muna!", false)
+            )
+        }
+
+        val hasPhilHealth = ValidIdType.PHILHEALTH in extra.ownedIds
+        val cost = if (action == RelationshipAction.HAVE_BABY && hasPhilHealth) {
+            (action.costPesos * 0.60).toLong()
+        } else {
+            action.costPesos
+        }
         if (cost > 0L && life.cashPesos < cost) {
             return ActionOutcome(life, StatDeltaFeedback("Kailangan ng ${formatPesos(cost)} para sa ${action.label}.", false))
         }
+
+        val nextExtra = if (isMilestoneAction) extra else extra.withActionUsed(relActionKey)
 
         var cash = life.cashPesos - cost
         var health = life.health.toInt()
@@ -723,7 +754,8 @@ object PinoyRelationshipEngine {
                 familyTies = familyTies.coerceIn(0, 100).toLong()
             ),
             people = people,
-            extraLogs = listOf(log)
+            extraLogs = listOf(log),
+            extraOverride = nextExtra
         )
         return ActionOutcome(updated, feedback)
     }
@@ -732,7 +764,8 @@ object PinoyRelationshipEngine {
         life: SavedLife,
         familyBoost: Int,
         friendBoost: Int,
-        extraLogs: List<String>
+        extraLogs: List<String>,
+        extraOverride: PinoyExtraState? = null
     ): SavedLife {
         val people = resolveRelationships(life).map { p ->
             if (!p.alive) return@map p
@@ -743,20 +776,22 @@ object PinoyRelationshipEngine {
             }
             p.copy(relationship = (p.relationship + delta).coerceIn(0, 100))
         }
-        return syncLifeWithRelationships(life, people, extraLogs)
+        return syncLifeWithRelationships(life, people, extraLogs, extraOverride)
     }
 
     fun syncLifeWithRelationships(
         life: SavedLife,
         people: List<PersonRelationship>,
-        extraLogs: List<String> = emptyList()
+        extraLogs: List<String> = emptyList(),
+        extraOverride: PinoyExtraState? = null
     ): SavedLife {
         val livingParents = people.any { (it.role == RelationshipRole.MOTHER || it.role == RelationshipRole.FATHER) && it.alive }
         val activePartner = people.firstOrNull { it.alive && it.role.isRomanticActive() }?.name.orEmpty()
         val childCount = people.count { it.role == RelationshipRole.CHILD }.toLong().coerceIn(0L, 15L)
         val mergedJournal = life.withJournalAndRelationships(
             visibleEntries = life.visibleJournalRaw() + extraLogs,
-            relationships = people
+            relationships = people,
+            extraOverride = extraOverride
         )
         return life.copy(
             parentsAlive = livingParents,

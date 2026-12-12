@@ -26,22 +26,34 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.ElectricTier
@@ -61,6 +73,13 @@ import com.example.ui.theme.PinoyGreen
 import com.example.ui.theme.PinoyRed
 import com.example.ui.theme.TropicalTeal
 
+private data class IponDialogState(
+    val title: String,
+    val isDeposit: Boolean,
+    val isMp2: Boolean,
+    val maxAvailablePesos: Long
+)
+
 @Composable
 fun BillsBankTab(
     life: SavedLife,
@@ -74,9 +93,9 @@ fun BillsBankTab(
     onAcquireValidId: (ValidIdType) -> Unit,
     onSelectVehicle: (VehicleTier) -> Unit,
     onDepositMp2: (Long) -> Unit,
-    onWithdrawMp2: () -> Unit,
+    onWithdrawMp2: (Long) -> Unit,
     onDepositDigitalBank: (Long) -> Unit,
-    onWithdrawDigitalBank: () -> Unit,
+    onWithdrawDigitalBank: (Long) -> Unit,
     onBuyProperty: (RealEstateType) -> Unit,
     onSellProperty: (String) -> Unit
 ) {
@@ -84,6 +103,7 @@ fun BillsBankTab(
     val payroll = life.mandatoryPayrollDeductions()
     val extra = life.extraState()
     val netMonthly = life.netMonthlyCashflow()
+    var iponDialog by remember { mutableStateOf<IponDialogState?>(null) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -293,7 +313,7 @@ fun BillsBankTab(
                                         modifier = Modifier.testTag("acquire_id_${idType.name.lowercase()}")
                                     ) {
                                         val btnText = when {
-                                            idType == ValidIdType.LTO_LICENSE -> "Exam ₱1.5k"
+                                            idType == ValidIdType.LTO_LICENSE -> "Exam ₱2.5k"
                                             idType.costPesos == 0L -> "Kumuha"
                                             else -> formatPesos(idType.costPesos)
                                         }
@@ -307,8 +327,10 @@ fun BillsBankTab(
             }
         }
 
-        // Pag-IBIG MP2 & High-Yield Digital Bank Card
+        // Pag-IBIG MP2 & High-Yield Digital Bank Card (with Custom Amount Deposit & Withdraw!)
         item {
+            val quickAmount = if (life.cashPesos >= 100_000L) 100_000L else 10_000L
+            val quickLabel = if (quickAmount == 100_000L) "+₱100k" else "+₱10k"
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(22.dp),
@@ -325,7 +347,7 @@ fun BillsBankTab(
                         Column {
                             Text("Ipon & Investments (MP2 / Digital Bank)", style = MaterialTheme.typography.titleMedium)
                             Text(
-                                text = "Kumikita ng taunang dividend/interest tuwing +1 Taon!",
+                                text = "Pwede mag-Custom Amount deposit o withdraw — kita tuwing +1 Taon!",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -352,26 +374,45 @@ fun BillsBankTab(
                                     color = PinoyGreen
                                 )
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 OutlinedButton(
-                                    onClick = { onDepositMp2(5_000L) },
-                                    enabled = !extra.isInJail && life.cashPesos >= 5_000L,
+                                    onClick = { onDepositMp2(quickAmount) },
+                                    enabled = !extra.isInJail && life.cashPesos >= quickAmount,
                                     shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
                                     modifier = Modifier.weight(1f)
-                                ) { Text("+₱5k", style = MaterialTheme.typography.labelSmall) }
-                                OutlinedButton(
-                                    onClick = { onDepositMp2(25_000L) },
-                                    enabled = !extra.isInJail && life.cashPesos >= 25_000L,
-                                    shape = RoundedCornerShape(10.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) { Text("+₱25k", style = MaterialTheme.typography.labelSmall) }
+                                ) { Text(quickLabel, style = MaterialTheme.typography.labelSmall) }
                                 Button(
-                                    onClick = onWithdrawMp2,
-                                    enabled = extra.mp2BalancePesos > 0L,
-                                    colors = ButtonDefaults.buttonColors(containerColor = TropicalTeal),
+                                    onClick = {
+                                        iponDialog = IponDialogState(
+                                            title = "Mag-Deposit sa Pag-IBIG MP2",
+                                            isDeposit = true,
+                                            isMp2 = true,
+                                            maxAvailablePesos = life.cashPesos.coerceAtLeast(0L)
+                                        )
+                                    },
+                                    enabled = !extra.isInJail && life.cashPesos >= 500L,
+                                    colors = ButtonDefaults.buttonColors(containerColor = PinoyGreen),
                                     shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
+                                    modifier = Modifier
+                                        .weight(1.2f)
+                                        .testTag("mp2_custom_deposit_button")
+                                ) { Text("Custom +", style = MaterialTheme.typography.labelSmall) }
+                                OutlinedButton(
+                                    onClick = {
+                                        iponDialog = IponDialogState(
+                                            title = "Mag-Withdraw sa Pag-IBIG MP2",
+                                            isDeposit = false,
+                                            isMp2 = true,
+                                            maxAvailablePesos = extra.mp2BalancePesos
+                                        )
+                                    },
+                                    enabled = extra.mp2BalancePesos > 0L,
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
                                     modifier = Modifier.weight(1f)
-                                ) { Text("Withdraw", style = MaterialTheme.typography.labelSmall) }
+                                ) { Text("Withdraw", style = MaterialTheme.typography.labelSmall, color = TropicalTeal) }
                             }
                         }
                     }
@@ -396,26 +437,45 @@ fun BillsBankTab(
                                     color = FiestaRoyalBlue
                                 )
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 OutlinedButton(
-                                    onClick = { onDepositDigitalBank(5_000L) },
-                                    enabled = !extra.isInJail && life.cashPesos >= 5_000L,
+                                    onClick = { onDepositDigitalBank(quickAmount) },
+                                    enabled = !extra.isInJail && life.cashPesos >= quickAmount,
                                     shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
                                     modifier = Modifier.weight(1f)
-                                ) { Text("+₱5k", style = MaterialTheme.typography.labelSmall) }
-                                OutlinedButton(
-                                    onClick = { onDepositDigitalBank(25_000L) },
-                                    enabled = !extra.isInJail && life.cashPesos >= 25_000L,
-                                    shape = RoundedCornerShape(10.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) { Text("+₱25k", style = MaterialTheme.typography.labelSmall) }
+                                ) { Text(quickLabel, style = MaterialTheme.typography.labelSmall) }
                                 Button(
-                                    onClick = onWithdrawDigitalBank,
-                                    enabled = extra.digitalBankPesos > 0L,
+                                    onClick = {
+                                        iponDialog = IponDialogState(
+                                            title = "Mag-Deposit sa Digital Bank",
+                                            isDeposit = true,
+                                            isMp2 = false,
+                                            maxAvailablePesos = life.cashPesos.coerceAtLeast(0L)
+                                        )
+                                    },
+                                    enabled = !extra.isInJail && life.cashPesos >= 500L,
                                     colors = ButtonDefaults.buttonColors(containerColor = FiestaRoyalBlue),
                                     shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
+                                    modifier = Modifier
+                                        .weight(1.2f)
+                                        .testTag("digibank_custom_deposit_button")
+                                ) { Text("Custom +", style = MaterialTheme.typography.labelSmall) }
+                                OutlinedButton(
+                                    onClick = {
+                                        iponDialog = IponDialogState(
+                                            title = "Mag-Withdraw sa Digital Bank",
+                                            isDeposit = false,
+                                            isMp2 = false,
+                                            maxAvailablePesos = extra.digitalBankPesos
+                                        )
+                                    },
+                                    enabled = extra.digitalBankPesos > 0L,
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
                                     modifier = Modifier.weight(1f)
-                                ) { Text("Withdraw", style = MaterialTheme.typography.labelSmall) }
+                                ) { Text("Withdraw", style = MaterialTheme.typography.labelSmall, color = FiestaRoyalBlue) }
                             }
                         }
                     }
@@ -711,6 +771,111 @@ fun BillsBankTab(
             )
         }
     }
+
+    iponDialog?.let { dlg ->
+        CustomIponAmountDialog(
+            state = dlg,
+            onConfirm = { amount ->
+                iponDialog = null
+                when {
+                    dlg.isDeposit && dlg.isMp2 -> onDepositMp2(amount)
+                    !dlg.isDeposit && dlg.isMp2 -> onWithdrawMp2(amount)
+                    dlg.isDeposit && !dlg.isMp2 -> onDepositDigitalBank(amount)
+                    else -> onWithdrawDigitalBank(amount)
+                }
+            },
+            onDismiss = { iponDialog = null }
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CustomIponAmountDialog(
+    state: IponDialogState,
+    onConfirm: (Long) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var inputText by remember(state) {
+        val defaultAmt = (state.maxAvailablePesos / 4L).coerceAtLeast(if (state.isDeposit) 500L else 1L)
+            .coerceAtMost(state.maxAvailablePesos)
+        mutableStateOf(defaultAmt.toString())
+    }
+    val parsedAmount = inputText.filter { it.isDigit() }.toLongOrNull() ?: 0L
+    val minAllowed = if (state.isDeposit) 500L else 1L
+    val isValid = parsedAmount in minAllowed..state.maxAvailablePesos
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(state.title, style = MaterialTheme.typography.titleLarge) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = if (state.isDeposit) {
+                        "Available Cash: ${formatPesos(state.maxAvailablePesos)}"
+                    } else {
+                        "Current Balance: ${formatPesos(state.maxAvailablePesos)}"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                OutlinedTextField(
+                    value = inputText,
+                    onValueChange = { raw ->
+                        val digits = raw.filter { it.isDigit() }.take(10)
+                        inputText = digits
+                    },
+                    label = { Text("Halaga sa Pesos (₱)") },
+                    prefix = { Text("₱") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("custom_ipon_amount_input")
+                )
+
+                Text("Quick Select:", style = MaterialTheme.typography.labelMedium)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    val shortcuts = buildList {
+                        add("25%" to (state.maxAvailablePesos / 4L))
+                        add("50%" to (state.maxAvailablePesos / 2L))
+                        add("75%" to ((state.maxAvailablePesos * 3L) / 4L))
+                        add("Lahat (100%)" to state.maxAvailablePesos)
+                        if (state.maxAvailablePesos >= 100_000L) add("₱100k" to 100_000L)
+                        if (state.maxAvailablePesos >= 1_000_000L) add("₱1M" to 1_000_000L)
+                        if (state.maxAvailablePesos >= 5_000_000L) add("₱5M" to 5_000_000L)
+                    }.filter { it.second >= minAllowed }
+
+                    shortcuts.forEach { (label, amt) ->
+                        FilterChip(
+                            selected = parsedAmount == amt,
+                            onClick = { inputText = amt.toString() },
+                            label = { Text(label, style = MaterialTheme.typography.labelSmall) }
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onConfirm(parsedAmount) },
+                enabled = isValid,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (state.isMp2) PinoyGreen else FiestaRoyalBlue
+                ),
+                modifier = Modifier.testTag("confirm_custom_ipon_button")
+            ) {
+                Text(if (state.isDeposit) "Deposit ${formatPesos(parsedAmount)}" else "Withdraw ${formatPesos(parsedAmount)}")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
 }
 
 @Composable

@@ -165,31 +165,36 @@ object PinoyWorldEngine {
         if (ValidIdType.PAGIBIG !in extra.ownedIds) {
             return ActionOutcome(life, StatDeltaFeedback("Kumuha muna ng Pag-IBIG Fund membership sa Valid IDs!", false))
         }
+        if (amount < 500L) {
+            return ActionOutcome(life, StatDeltaFeedback("Minimum ₱500 ang Pag-IBIG MP2 deposit!", false))
+        }
         if (life.cashPesos < amount) {
             return ActionOutcome(life, StatDeltaFeedback("Kulang ang cash para maghulog ng ${formatPesos(amount)} sa MP2.", false))
         }
-        val updatedExtra = extra.copy(mp2BalancePesos = extra.mp2BalancePesos + amount)
+        val firstMp2ThisYear = extra.remainingUses("mp2_dep", 1) > 0
+        val updatedExtra = extra
+            .copy(mp2BalancePesos = (extra.mp2BalancePesos + amount).coerceAtMost(999_999_999L))
+            .withActionUsed("mp2_dep")
         val log = JournalEntry(life.age.toInt(), EventCategory.BILLS, "Naghulog ka ng ${formatPesos(amount)} sa Pag-IBIG MP2 (7% tax-free/yr)!").encode()
         return ActionOutcome(
             life.copy(
                 cashPesos = life.cashPesos - amount,
-                smarts = (life.smarts + 2).coerceIn(0L, 100L),
+                smarts = (life.smarts + if (firstMp2ThisYear) 1 else 0).coerceIn(0L, 100L),
                 journalEntries = life.withExtraState(updatedExtra, log)
             ),
             StatDeltaFeedback("MP2 +${formatPesos(amount)} (Total: ${formatPesos(updatedExtra.mp2BalancePesos)})", true)
         )
     }
 
-    fun withdrawMp2(life: SavedLife): ActionOutcome {
+    fun withdrawMp2(life: SavedLife, requestedAmount: Long = Long.MAX_VALUE): ActionOutcome {
         val extra = life.extraState()
         if (extra.mp2BalancePesos <= 0L) return ActionOutcome(life, StatDeltaFeedback("Zero ang MP2 balance mo.", false))
-        val amount = extra.mp2BalancePesos
-        val updatedExtra = extra.copy(mp2BalancePesos = 0L)
-        val log = JournalEntry(life.age.toInt(), EventCategory.BILLS, "Na-withdraw mo ang Pag-IBIG MP2 savings mo (${formatPesos(amount)})!").encode()
+        val amount = requestedAmount.coerceIn(1L, extra.mp2BalancePesos)
+        val updatedExtra = extra.copy(mp2BalancePesos = extra.mp2BalancePesos - amount)
+        val log = JournalEntry(life.age.toInt(), EventCategory.BILLS, "Nag-withdraw ka ng ${formatPesos(amount)} mula sa Pag-IBIG MP2 savings!").encode()
         return ActionOutcome(
             life.copy(
-                cashPesos = life.cashPesos + amount,
-                happiness = (life.happiness + 4).coerceIn(0L, 100L),
+                cashPesos = (life.cashPesos + amount).coerceAtMost(999_999_999L),
                 journalEntries = life.withExtraState(updatedExtra, log)
             ),
             StatDeltaFeedback("MP2 Withdrawn: +${formatPesos(amount)}", true)
@@ -199,29 +204,32 @@ object PinoyWorldEngine {
     fun depositDigitalBank(life: SavedLife, amount: Long): ActionOutcome {
         val extra = life.extraState()
         if (extra.isInJail) return ActionOutcome(life, StatDeltaFeedback("Nakakulong ka ngayon.", false))
+        if (amount < 500L) {
+            return ActionOutcome(life, StatDeltaFeedback("Minimum ₱500 ang Digital Bank deposit!", false))
+        }
         if (life.cashPesos < amount) {
             return ActionOutcome(life, StatDeltaFeedback("Kulang ang cash para sa ${formatPesos(amount)} deposit.", false))
         }
-        val updatedExtra = extra.copy(digitalBankPesos = extra.digitalBankPesos + amount)
+        val updatedExtra = extra.copy(digitalBankPesos = (extra.digitalBankPesos + amount).coerceAtMost(999_999_999L))
         val log = JournalEntry(life.age.toInt(), EventCategory.BILLS, "Nag-save ka ng ${formatPesos(amount)} sa High-Yield Digital Bank (4.5%/yr).").encode()
         return ActionOutcome(
             life.copy(
                 cashPesos = life.cashPesos - amount,
                 journalEntries = life.withExtraState(updatedExtra, log)
             ),
-            StatDeltaFeedback("Digital Bank +${formatPesos(amount)}", true)
+            StatDeltaFeedback("Digital Bank +${formatPesos(amount)} (Total: ${formatPesos(updatedExtra.digitalBankPesos)})", true)
         )
     }
 
-    fun withdrawDigitalBank(life: SavedLife): ActionOutcome {
+    fun withdrawDigitalBank(life: SavedLife, requestedAmount: Long = Long.MAX_VALUE): ActionOutcome {
         val extra = life.extraState()
         if (extra.digitalBankPesos <= 0L) return ActionOutcome(life, StatDeltaFeedback("Walang laman ang Digital Bank mo.", false))
-        val amount = extra.digitalBankPesos
-        val updatedExtra = extra.copy(digitalBankPesos = 0L)
+        val amount = requestedAmount.coerceIn(1L, extra.digitalBankPesos)
+        val updatedExtra = extra.copy(digitalBankPesos = extra.digitalBankPesos - amount)
         val log = JournalEntry(life.age.toInt(), EventCategory.BILLS, "Nag-withdraw ka ng ${formatPesos(amount)} mula sa Digital Bank.").encode()
         return ActionOutcome(
             life.copy(
-                cashPesos = life.cashPesos + amount,
+                cashPesos = (life.cashPesos + amount).coerceAtMost(999_999_999L),
                 journalEntries = life.withExtraState(updatedExtra, log)
             ),
             StatDeltaFeedback("Digital Bank Withdrawn: +${formatPesos(amount)}", true)
@@ -231,10 +239,14 @@ object PinoyWorldEngine {
     fun joinPaluwagan(life: SavedLife): ActionOutcome {
         val extra = life.extraState()
         if (extra.isInJail) return ActionOutcome(life, StatDeltaFeedback("Nakakulong ka ngayon.", false))
+        if (extra.remainingUses("paluwagan", 1) <= 0) {
+            return ActionOutcome(life, StatDeltaFeedback("Tapos na ang Paluwagan cycle ngayong taon (1/1) — mag-+1 Taon muna!", false))
+        }
         val entry = 5_000L
         if (life.cashPesos < entry) {
             return ActionOutcome(life, StatDeltaFeedback("Kailangan ng ₱5,000 pampaluwagan!", false))
         }
+        val nextExtra = extra.withActionUsed("paluwagan")
         val scammed = Random.nextInt(100) < 22
         return if (scammed) {
             val log = JournalEntry(
@@ -246,12 +258,12 @@ object PinoyWorldEngine {
                 life.copy(
                     cashPesos = life.cashPesos - entry,
                     happiness = (life.happiness - 10).coerceIn(0L, 100L),
-                    journalEntries = life.appendJournal(log)
+                    journalEntries = life.withExtraState(nextExtra, log)
                 ),
                 StatDeltaFeedback("Tinakbo ang Paluwagan! -₱5,000 (-10 Saya)", false)
             )
         } else {
-            val payout = Random.nextLong(9_000L, 15_000L)
+            val payout = Random.nextLong(8_500L, 12_500L)
             val profit = payout - entry
             val log = JournalEntry(
                 life.age.toInt(),
@@ -262,7 +274,7 @@ object PinoyWorldEngine {
                 life.copy(
                     cashPesos = life.cashPesos + profit,
                     happiness = (life.happiness + 8).coerceIn(0L, 100L),
-                    journalEntries = life.appendJournal(log)
+                    journalEntries = life.withExtraState(nextExtra, log)
                 ),
                 explicitUnlock = PinoyMilestone.MARITES_SURVIVOR
             ).first
@@ -304,11 +316,14 @@ object PinoyWorldEngine {
         val extra = life.extraState()
         if (extra.isInJail) return ActionOutcome(life, StatDeltaFeedback("Bawal mag-vlog sa loob ng selda!", false))
         if (life.age < 15L) return ActionOutcome(life, StatDeltaFeedback("Edad 15+ para mag-vlogging channel!", false))
+        if (extra.remainingUses("vlog", 2) <= 0) {
+            return ActionOutcome(life, StatDeltaFeedback("2 major vlogs/brand deals max kada taon — mag-+1 Taon muna!", false))
+        }
         val viral = Random.nextInt(100) < (22 + life.looks.toInt() / 4)
-        val gained = if (viral) Random.nextLong(4_500L, 22_000L) else Random.nextLong(250L, 2_200L)
+        val gained = if (viral) Random.nextLong(4_000L, 18_000L) else Random.nextLong(250L, 2_000L)
         val newFollowers = extra.vloggerFollowers + gained
-        val adIncome = ((newFollowers / 1_000L) * 450L).coerceIn(500L, 48_000L)
-        val updatedExtra = extra.copy(vloggerFollowers = newFollowers)
+        val adIncome = ((newFollowers / 1_000L) * 250L).coerceIn(300L, 35_000L)
+        val updatedExtra = extra.copy(vloggerFollowers = newFollowers).withActionUsed("vlog")
         val msg = if (viral) {
             "VIRAL VLOG!! +${gained} followers (Total: $newFollowers)! Kumita ka ng ${formatPesos(adIncome)} sa ads at brand deal!"
         } else {
@@ -318,7 +333,7 @@ object PinoyWorldEngine {
         return ActionOutcome(
             life.copy(
                 cashPesos = life.cashPesos + adIncome,
-                happiness = (life.happiness + if (viral) 10 else 4).coerceIn(0L, 100L),
+                happiness = (life.happiness + if (viral) 8 else 3).coerceIn(0L, 100L),
                 looks = (life.looks + 1).coerceIn(0L, 100L),
                 journalEntries = life.withExtraState(updatedExtra, log)
             ),
@@ -336,6 +351,9 @@ object PinoyWorldEngine {
         }
         if (life.age < 15L) {
             return CrimeAttemptResult(ActionOutcome(life, StatDeltaFeedback("Bata ka pa! Edad 15+ bago ang madilim na landas.", false)))
+        }
+        if (extra.remainingUses("crime", 2) <= 0) {
+            return CrimeAttemptResult(ActionOutcome(life, StatDeltaFeedback("Mainit na ang mata ng pulis (max 2x/yr) — mag-+1 Taon muna!", false)))
         }
 
         // Exact 50% arrest chance as requested!
@@ -361,7 +379,7 @@ object PinoyWorldEngine {
         }
 
         // Got away with it (50%)
-        val updatedExtra = extra.copy(barangayBlotterCount = extra.barangayBlotterCount + 1)
+        val updatedExtra = extra.copy(barangayBlotterCount = extra.barangayBlotterCount + 1).withActionUsed("crime")
         return when (crime) {
             CrimeOption.PETTY_THEFT -> {
                 val loot = Random.nextLong(2_500L, 8_500L)
@@ -513,25 +531,33 @@ object PinoyWorldEngine {
     }
 
     fun jailWorkout(life: SavedLife): ActionOutcome {
+        val extra = life.extraState()
+        if (extra.remainingUses("j_gym", 1) <= 0) {
+            return ActionOutcome(life, StatDeltaFeedback("Nakapag-workout ka na sa selda ngayong taon — mag-+1 Taon muna!", false))
+        }
         val log = JournalEntry(life.age.toInt(), EventCategory.LIFE, "Nag-pushups at workout ka sa bakuran ng kulungan (+8 Health, +4 Porma).").encode()
         return ActionOutcome(
             life.copy(
                 health = (life.health + 8).coerceIn(0L, 100L),
                 looks = (life.looks + 4).coerceIn(0L, 100L),
                 happiness = (life.happiness + 3).coerceIn(0L, 100L),
-                journalEntries = life.appendJournal(log)
+                journalEntries = life.withExtraState(extra.withActionUsed("j_gym"), log)
             ),
             StatDeltaFeedback("Jail Workout: +8 Health • +4 Porma", true)
         )
     }
 
     fun jailStudy(life: SavedLife): ActionOutcome {
+        val extra = life.extraState()
+        if (extra.remainingUses("j_study", 1) <= 0) {
+            return ActionOutcome(life, StatDeltaFeedback("Nakapag-basa ka na sa jail library ngayong taon — mag-+1 Taon muna!", false))
+        }
         val log = JournalEntry(life.age.toInt(), EventCategory.SCHOOL, "Nagbasa ka ng mga libro sa jail library para magbagong-buhay (+7 Talino).").encode()
         return ActionOutcome(
             life.copy(
                 smarts = (life.smarts + 7).coerceIn(0L, 100L),
                 happiness = (life.happiness + 2).coerceIn(0L, 100L),
-                journalEntries = life.appendJournal(log)
+                journalEntries = life.withExtraState(extra.withActionUsed("j_study"), log)
             ),
             StatDeltaFeedback("Jail Library: +7 Talino", true)
         )
@@ -540,11 +566,15 @@ object PinoyWorldEngine {
     fun applyParole(life: SavedLife): ActionOutcome {
         val extra = life.extraState()
         if (!extra.isInJail) return ActionOutcome(life, StatDeltaFeedback("Hindi ka nakakulong!", true))
+        if (extra.remainingUses("j_parole", 1) <= 0) {
+            return ActionOutcome(life, StatDeltaFeedback("1x lang kada taon pwede mag-apply ng Parole — mag-+1 Taon muna!", false))
+        }
+        val baseExtra = extra.withActionUsed("j_parole")
         val granted = Random.nextInt(100) < 45
         return if (granted) {
             val cut = Random.nextInt(1, 3)
-            val remaining = (extra.jailYearsLeft - cut).coerceAtLeast(0)
-            val updatedExtra = extra.copy(jailYearsLeft = remaining)
+            val remaining = (baseExtra.jailYearsLeft - cut).coerceAtLeast(0)
+            val updatedExtra = baseExtra.copy(jailYearsLeft = remaining)
             val released = remaining == 0
             val log = JournalEntry(
                 life.age.toInt(),
@@ -565,7 +595,7 @@ object PinoyWorldEngine {
             ActionOutcome(
                 life.copy(
                     happiness = (life.happiness - 4).coerceIn(0L, 100L),
-                    journalEntries = life.appendJournal(log)
+                    journalEntries = life.withExtraState(baseExtra, log)
                 ),
                 StatDeltaFeedback("Parole Denied (-4 Saya)", false)
             )
@@ -575,9 +605,13 @@ object PinoyWorldEngine {
     fun attemptJailEscape(life: SavedLife): ActionOutcome {
         val extra = life.extraState()
         if (!extra.isInJail) return ActionOutcome(life, StatDeltaFeedback("Hindi ka nakakulong!", true))
+        if (extra.remainingUses("j_escape", 1) <= 0) {
+            return ActionOutcome(life, StatDeltaFeedback("Higpit ng bantay ngayong taon (1x escape attempt/yr) — mag-+1 Taon muna!", false))
+        }
+        val baseExtra = extra.withActionUsed("j_escape")
         val escaped = Random.nextInt(100) < 28
         return if (escaped) {
-            val updatedExtra = extra.copy(jailYearsLeft = 0)
+            val updatedExtra = baseExtra.copy(jailYearsLeft = 0)
             val log = JournalEntry(life.age.toInt(), EventCategory.LIFE, "PRISON BREAK!! Nakatakas ka sa kulungan! Ingat sa pagtatago!").encode()
             val updated = syncMilestones(
                 life.copy(
@@ -592,7 +626,7 @@ object PinoyWorldEngine {
                 StatDeltaFeedback("NAKATAKAS SA KULUNGAN!! +18 Saya", true)
             )
         } else {
-            val updatedExtra = extra.copy(jailYearsLeft = extra.jailYearsLeft + 2)
+            val updatedExtra = baseExtra.copy(jailYearsLeft = baseExtra.jailYearsLeft + 2)
             val log = JournalEntry(life.age.toInt(), EventCategory.LIFE, "HULI SA PAGTAKAS! Nadagdagan ng +2 taon ang sentensya mo (${updatedExtra.jailYearsLeft} yrs left)!").encode()
             ActionOutcome(
                 life.copy(
@@ -696,7 +730,18 @@ object PinoyWorldEngine {
         val extra = life.extraState()
         val pet = extra.pet ?: return ActionOutcome(life, StatDeltaFeedback("Wala ka pang alagang pet!", false))
         if (extra.isInJail) return ActionOutcome(life, StatDeltaFeedback("Nakakulong ka ngayon.", false))
-        val cost = if (vetVisit) 1_200L else 150L
+        val actionKey = if (vetVisit) "pet_vet" else "pet_care"
+        val maxUses = if (vetVisit) 1 else 2
+        if (extra.remainingUses(actionKey, maxUses) <= 0) {
+            return ActionOutcome(
+                life,
+                StatDeltaFeedback(
+                    if (vetVisit) "Na-checkup na sa vet si ${pet.name} ngayong taon!" else "Busog at pagod na si ${pet.name} (2/2 ngayong taon)!",
+                    false
+                )
+            )
+        }
+        val cost = if (vetVisit) 1_800L else 450L
         if (life.cashPesos < cost) {
             return ActionOutcome(life, StatDeltaFeedback("Kailangan ng ${formatPesos(cost)} para kay ${pet.name}.", false))
         }
@@ -708,14 +753,14 @@ object PinoyWorldEngine {
                 health = (pet.health + 8).coerceAtMost(100)
             )
         }
-        val updatedExtra = extra.copy(pet = updatedPet)
+        val updatedExtra = extra.copy(pet = updatedPet).withActionUsed(actionKey)
         val log = JournalEntry(
             life.age.toInt(),
             EventCategory.LIFE,
             if (vetVisit) {
                 "Dinala mo sa vet si ${pet.name} (${formatPesos(cost)}). Healthy at kumpleto bakuna na!"
             } else {
-                "Pinakain at pinasyal mo si ${pet.name} sa kanto! Tuwang-tuwa at nakakawala ng stress!"
+                "Pinakain ng dog/cat food at pinasyal mo si ${pet.name} (${formatPesos(cost)})! Tuwang-tuwa!"
             }
         ).encode()
         val updated = syncMilestones(
@@ -762,13 +807,16 @@ object PinoyWorldEngine {
     fun goOnTravel(life: SavedLife, dest: TravelDestination): ActionOutcome {
         val extra = life.extraState()
         if (extra.isInJail) return ActionOutcome(life, StatDeltaFeedback("Nakakulong ka — bawal bumiyahe!", false))
+        if (extra.remainingUses("travel", 2) <= 0) {
+            return ActionOutcome(life, StatDeltaFeedback("Ubos na ang VL leaves mo ngayong taon (2/2 trips) — mag-+1 Taon muna!", false))
+        }
         if (dest.requiresPassport && ValidIdType.PASSPORT !in extra.ownedIds) {
             return ActionOutcome(life, StatDeltaFeedback("Kailangan ng DFA Passport (sa Bayarin tab) para sa ${dest.label}!", false))
         }
         if (life.cashPesos < dest.costPesos) {
             return ActionOutcome(life, StatDeltaFeedback("Kailangan ng ${formatPesos(dest.costPesos)} para sa ${dest.label}.", false))
         }
-        val updatedExtra = extra.copy(travelsCount = extra.travelsCount + 1)
+        val updatedExtra = extra.copy(travelsCount = extra.travelsCount + 1).withActionUsed("travel")
         val log = JournalEntry(
             life.age.toInt(),
             EventCategory.CULTURE,
