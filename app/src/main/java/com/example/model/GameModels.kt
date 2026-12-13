@@ -700,8 +700,14 @@ object ExtraStateCodec {
         return "$EXT_META_PREFIX${parts.joinToString(";")}"
     }
 
+    @Volatile private var lastDecodedRaw: String? = null
+    @Volatile private var lastDecodedState: PinoyExtraState? = null
+
     fun decode(raw: String): PinoyExtraState {
         if (!raw.startsWith(EXT_META_PREFIX)) return PinoyExtraState()
+        if (raw == lastDecodedRaw) {
+            lastDecodedState?.let { return it }
+        }
         val map = raw.removePrefix(EXT_META_PREFIX)
             .split(";")
             .mapNotNull { token ->
@@ -784,7 +790,10 @@ object ExtraStateCodec {
             bankLoanPesos = map["bloan"]?.toLongOrNull()?.coerceAtLeast(0L) ?: 0L,
             calendarYear = map["yr"]?.toIntOrNull()?.coerceIn(2020, 2200) ?: 2025,
             inflationTenthsPct = map["inf"]?.toIntOrNull()?.coerceIn(15, 95) ?: 35
-        )
+        ).also {
+            lastDecodedRaw = raw
+            lastDecodedState = it
+        }
     }
 }
 
@@ -809,8 +818,14 @@ object RelationshipCodec {
         return "$REL_META_PREFIX$body"
     }
 
+    @Volatile private var lastRelRaw: String? = null
+    @Volatile private var lastRelList: List<PersonRelationship>? = null
+
     fun decode(raw: String): List<PersonRelationship> {
         if (!raw.startsWith(REL_META_PREFIX)) return emptyList()
+        if (raw == lastRelRaw) {
+            lastRelList?.let { return it }
+        }
         val body = raw.removePrefix(REL_META_PREFIX)
         if (body.isBlank()) return emptyList()
         return body.split(";").mapNotNull { token ->
@@ -827,6 +842,9 @@ object RelationshipCodec {
                 alive = parts[7] == "1",
                 yearsTogether = parts.getOrNull(8)?.toIntOrNull() ?: 0
             )
+        }.also {
+            lastRelRaw = raw
+            lastRelList = it
         }
     }
 }
@@ -1015,12 +1033,14 @@ data class MonthlyBillsBreakdown(
     val loan56MonthlyPesos: Long,
     val vehicleMonthlyPesos: Long = 0L,
     val mandatoryDeductionsPesos: Long = 0L,
-    val bankLoanMonthlyPesos: Long = 0L
+    val bankLoanMonthlyPesos: Long = 0L,
+    val personalEssentialsPesos: Long = 0L
 ) {
     val totalPesos: Long
         get() = rentPesos + meralcoPesos + waterPesos + wifiPesos +
             foodAndCommutePesos + padalaPesos + loan56MonthlyPesos +
-            vehicleMonthlyPesos + mandatoryDeductionsPesos + bankLoanMonthlyPesos
+            vehicleMonthlyPesos + mandatoryDeductionsPesos + bankLoanMonthlyPesos +
+            personalEssentialsPesos
 }
 
 data class EventChoice(
@@ -1126,6 +1146,29 @@ data class SavedLife(
 
     fun estimated13thMonthPay(): Long =
         if (isFormalPhilippineEmployee()) monthlySalaryPesos else 0L
+
+    fun estimatedHolidayGastos(): Long {
+        val thirteenth = estimated13thMonthPay()
+        if (thirteenth <= 0L) return 0L
+        // Realistic Filipino December gastos: Noche Buena, Aguinaldo, Kris Kringle & gifts (~40% of 13th month)
+        return (thirteenth * 0.40).toLong().coerceIn(3_000L, 45_000L).coerceAtMost(thirteenth)
+    }
+
+    fun net13thMonthAfterHolidays(): Long =
+        (estimated13thMonthPay() - estimatedHolidayGastos()).coerceAtLeast(0L)
+
+    fun projectedAnnualNetSavings(): Long {
+        if (age < 18L) {
+            return when (familyBackground()) {
+                FamilyTier.ISKOLAR -> 300L
+                FamilyTier.WORKING_CLASS -> 1_000L
+                FamilyTier.MAY_KAYA -> 4_500L
+            }
+        }
+        val extra = extraState()
+        val tuition = if (!extra.isInJail && education() == EducationLevel.COLLEGE) school().yearlyTuitionPesos else 0L
+        return (netMonthlyCashflow() * 12L) + net13thMonthAfterHolidays() - tuition
+    }
 
     fun socioEconomicClass(): PinoySocioClass {
         val nw = netWorthPesos()
@@ -1247,7 +1290,13 @@ data class SavedLife(
         val seniorDiscount = if (age >= 60L) 0.80 else 1.0
         val col = regionalColMultiplier()
         val inflationBoost = 1.0 + ((extra.calendarYear - 2025).coerceIn(0, 40) * 0.008)
-        val rent = (housing().monthlyRentPesos * (if (housing() == HousingTier.PARENTS_HOUSE) 1.0 else col)).toLong()
+        // Working adults living at parents' house realistically contribute Ambag sa Bahay
+        val parentsHouseShare = if (housing() == HousingTier.PARENTS_HOUSE && totalMonthlyIncome() >= 14_000L) 3_500L else 0L
+        val rent = if (housing() == HousingTier.PARENTS_HOUSE) {
+            parentsHouseShare
+        } else {
+            (housing().monthlyRentPesos * col).toLong()
+        }
         val meralcoBase = if (housing() == HousingTier.PARENTS_HOUSE) {
             (electric().monthlyPesos * 0.5).toLong()
         } else {
@@ -1261,8 +1310,12 @@ data class SavedLife(
         }
         val water = (baseWater * seniorDiscount).toLong()
         val wifi = wifi().monthlyPesos
-        val baseFood = extra.diet.monthlyPesos + 1_800L + (childrenCount * 3_500L) + if (workingAbroad) 8_000L else 0L
+        val commuteBase = if (extra.vehicle == VehicleTier.COMMUTE) 3_200L else 1_200L
+        val baseFood = extra.diet.monthlyPesos + commuteBase + (childrenCount * 3_500L) + if (workingAbroad) 8_000L else 0L
         val foodCommute = (baseFood * col * seniorDiscount * inflationBoost).toLong()
+        // Realistic PH adult monthly essentials: toiletries, laundry, clothes, coffee/merienda, social & misc
+        val lifestyleCreep = (totalMonthlyIncome() * 0.08).toLong().coerceIn(0L, 28_000L)
+        val personalEssentials = ((3_600L + lifestyleCreep) * col * seniorDiscount * inflationBoost).toLong()
         val padala = if (parentsAlive) padala().monthlyPesos else 0L
         val vehicleCost = extra.vehicle.monthlyCostPesos
         val payrollDed = mandatoryPayrollDeductions().totalPesos
@@ -1276,7 +1329,8 @@ data class SavedLife(
             loan56MonthlyPesos = loanMonthly,
             vehicleMonthlyPesos = vehicleCost,
             mandatoryDeductionsPesos = payrollDed,
-            bankLoanMonthlyPesos = bankLoanMonthly
+            bankLoanMonthlyPesos = bankLoanMonthly,
+            personalEssentialsPesos = personalEssentials
         )
     }
 

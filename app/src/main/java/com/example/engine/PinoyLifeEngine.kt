@@ -253,6 +253,8 @@ object PinoyLifeEngine {
         if (newAge >= 18L) {
             val baseAnnualIncome = life.totalMonthlyIncome() * 12L
             val thirteenthMonth = life.estimated13thMonthPay()
+            val holidayGastos = life.estimatedHolidayGastos()
+            val netThirteenth = life.net13thMonthAfterHolidays()
             val totalAnnualIncome = baseAnnualIncome + thirteenthMonth
 
             val bills = life.monthlyBills()
@@ -260,12 +262,11 @@ object PinoyLifeEngine {
             val payroll = life.mandatoryPayrollDeductions()
 
             if (thirteenthMonth > 0L) {
-                val taxNote = if (thirteenthMonth <= 90_000L) "tax-exempt sa TRAIN Law!" else "tax-exempt hanggang ₱90k!"
                 logs.add(
                     JournalEntry(
                         newAge.toInt(),
                         EventCategory.WORK,
-                        "13th Month Pay (PD 851) credited: +${formatPesos(thirteenthMonth)} ($taxNote)"
+                        "13th Month Pay (PD 851): +${formatPesos(thirteenthMonth)} minus Pasko/Noche Buena/Aguinaldo (-${formatPesos(holidayGastos)}) = Net +${formatPesos(netThirteenth)}!"
                     ).encode()
                 )
             }
@@ -300,19 +301,20 @@ object PinoyLifeEngine {
             // Tuition if currently in college
             val tuition = if (!extra.isInJail && edu == EducationLevel.COLLEGE) life.school().yearlyTuitionPesos else 0L
 
-            val netYearCash = totalAnnualIncome - annualBills - tuition
+            val totalAnnualOutflow = annualBills + tuition + holidayGastos
+            val netYearCash = totalAnnualIncome - totalAnnualOutflow
             cash += netYearCash
 
-            if (totalAnnualIncome > 0L || annualBills > 0L) {
+            if (totalAnnualIncome > 0L || totalAnnualOutflow > 0L) {
                 val netLabel = formatPesos(netYearCash, showPlus = true)
                 val dedSummary = if (payroll.totalPesos > 0L) {
-                    " (kasama ang mandatory SSS/PhilHealth/Pag-IBIG/Tax: ${formatPesos(payroll.totalPesos * 12L)}/yr)"
+                    " (kasama ang SSS/PhilHealth/Pag-IBIG/Tax: ${formatPesos(payroll.totalPesos * 12L)}/yr)"
                 } else ""
                 logs.add(
                     JournalEntry(
                         newAge.toInt(),
                         EventCategory.BILLS,
-                        "Taunang budget ($nextYearNum, CPI ${extra.inflationPercent}%): Kita ${formatPesos(totalAnnualIncome)} vs Bayarin ${formatPesos(annualBills + tuition)}$dedSummary = Net $netLabel."
+                        "Taunang budget ($nextYearNum, CPI ${extra.inflationPercent}%): Kita ${formatPesos(totalAnnualIncome)} vs Bayarin & Gastos ${formatPesos(totalAnnualOutflow)}$dedSummary = Net $netLabel."
                     ).encode()
                 )
             }

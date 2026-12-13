@@ -97,6 +97,7 @@ import com.example.ui.components.CloudHubBottomSheet
 import com.example.ui.components.DeathLegacyDialog
 import com.example.ui.components.DoctorClinicBottomSheet
 import com.example.ui.components.LifeEventDialog
+import com.example.ui.components.LifeSummaryBottomSheet
 import com.example.ui.components.NewLifeDialog
 import com.example.ui.components.QuizChallengeDialog
 import com.example.ui.components.VitalStatsStrip
@@ -156,6 +157,7 @@ fun MainGameScreen(
     var showCloudHubSheet by remember { mutableStateOf(false) }
     var showDoctorSheet by remember { mutableStateOf(false) }
     var showAudioDialog by remember { mutableStateOf(false) }
+    var showLifeSummarySheet by remember { mutableStateOf(false) }
 
     val musicEnabled by PinoyAudioManager.musicEnabled.collectAsStateWithLifecycle()
     val sfxEnabled by PinoyAudioManager.sfxEnabled.collectAsStateWithLifecycle()
@@ -508,6 +510,10 @@ fun MainGameScreen(
                             val extra = life.extraState()
                             CharacterHeaderCard(
                                 life = life,
+                                onCardClick = {
+                                    PinoyAudioManager.playTap()
+                                    showLifeSummarySheet = true
+                                },
                                 onIllnessClick = {
                                     PinoyAudioManager.playTap()
                                     showDoctorSheet = true
@@ -766,6 +772,17 @@ fun MainGameScreen(
                     viewModel.visitDoctor(opt)
                 },
                 onDismiss = { showDoctorSheet = false }
+            )
+        }
+    }
+
+    if (showLifeSummarySheet) {
+        val current = activeLife
+        if (current != null) {
+            LifeSummaryBottomSheet(
+                life = current,
+                onOpenDoctor = { showDoctorSheet = true },
+                onDismiss = { showLifeSummarySheet = false }
             )
         }
     }

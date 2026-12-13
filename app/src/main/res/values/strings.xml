@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Buhay Pinoy</string>
+    <string name="audio_attribution_label">Game audio and background music</string>
 </resources>

@@ -290,11 +290,19 @@ fun BillsBankTab(
                             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                         }
 
-                        LedgerLine("Bahay / Renta (${life.housing().label})", bills.rentPesos)
+                        val rentLabel = if (life.housing() == HousingTier.PARENTS_HOUSE && bills.rentPesos > 0L) {
+                            "Ambag sa Bahay (Sa Magulang)"
+                        } else {
+                            "Bahay / Renta (${life.housing().label})"
+                        }
+                        LedgerLine(rentLabel, bills.rentPesos)
                         LedgerLine("Meralco (${life.electric().label})", bills.meralcoPesos)
                         LedgerLine("Maynilad / Tubig${if (life.age >= 60L) " (-20% Senior)" else ""}", bills.waterPesos)
                         LedgerLine("Internet (${life.wifi().label})", bills.wifiPesos)
-                        LedgerLine("Pagkain & Commute${if (life.age >= 60L) " (-20% Senior)" else ""}", bills.foodAndCommutePesos)
+                        LedgerLine("Pagkain & Commute (${extra.diet.label.take(12)})${if (life.age >= 60L) " -20%" else ""}", bills.foodAndCommutePesos)
+                        if (bills.personalEssentialsPesos > 0L) {
+                            LedgerLine("Personal Essentials (Toiletries/Laundry/Misc)", bills.personalEssentialsPesos)
+                        }
                         if (bills.vehicleMonthlyPesos > 0L) {
                             LedgerLine("Gas & Maintenance (${extra.vehicle.label})", bills.vehicleMonthlyPesos)
                         }
@@ -304,9 +312,6 @@ fun BillsBankTab(
                         }
                         if (bills.loan56MonthlyPesos > 0L) {
                             LedgerLine("5-6 Hulog Buwan-buwan (20%)", bills.loan56MonthlyPesos, highlightRed = true)
-                        }
-                        if (life.estimated13thMonthPay() > 0L) {
-                            LedgerLine("Est. 13th Month Pay (Dec PD 851)", life.estimated13thMonthPay())
                         }
                         HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                         Row(
@@ -318,6 +323,26 @@ fun BillsBankTab(
                                 text = formatPesos(bills.totalPesos),
                                 style = PesoMonoStyle.copy(fontSize = 15.sp),
                                 color = JeepneyCrimson
+                            )
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        if (life.estimated13thMonthPay() > 0L) {
+                            LedgerLine(
+                                label = "Net 13th Month (after Pasko/Aguinaldo)",
+                                amount = life.net13thMonthAfterHolidays(),
+                                isIncome = true
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Projected Ipon sa +1 TAON", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                            val projYear = life.projectedAnnualNetSavings()
+                            Text(
+                                text = formatPesos(projYear, showPlus = true),
+                                style = PesoMonoStyle.copy(fontSize = 14.sp),
+                                color = if (projYear >= 0L) PinoyGreen else PinoyRed
                             )
                         }
                     }

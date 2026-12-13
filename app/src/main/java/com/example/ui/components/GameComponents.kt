@@ -84,21 +84,26 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.material3.HorizontalDivider
 import com.example.R
 import com.example.audio.PinoyAudioManager
 import com.example.engine.PinoyCatalog
+import com.example.engine.PinoyRelationshipEngine
 import com.example.model.ActiveQuizChallenge
 import com.example.model.DoctorOption
 import com.example.model.EventCategory
 import com.example.model.EventChoice
 import com.example.model.FamilyTier
 import com.example.model.GenderOption
+import com.example.model.HousingTier
 import com.example.model.LifeEvent
 import com.example.model.LifeLegacy
 import com.example.model.PendingArrest
 import com.example.model.PersonRelationship
 import com.example.model.PinoyMilestone
+import com.example.model.RelationshipRole
 import com.example.model.SavedLife
+import com.example.model.SchoolClubType
 import com.example.model.StartingAgeStage
 import com.example.model.ValidIdType
 import com.example.model.formatPesos
@@ -117,8 +122,9 @@ import com.example.ui.theme.TropicalTeal
 @Composable
 fun CharacterHeaderCard(
     life: SavedLife,
-    onIllnessClick: () -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onCardClick: () -> Unit = {},
+    onIllnessClick: () -> Unit = {}
 ) {
     val netMonthly = life.netMonthlyCashflow()
     val extra = life.extraState()
@@ -126,7 +132,10 @@ fun CharacterHeaderCard(
     val netWorth = life.netWorthPesos()
 
     Card(
-        modifier = modifier.fillMaxWidth(),
+        onClick = onCardClick,
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("character_header_card"),
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(
@@ -217,6 +226,7 @@ fun CharacterHeaderCard(
                                 append(life.hometown)
                                 if (life.workingAbroad) append(" • OFW")
                                 append(" • ${socioClass.badgeTag}")
+                                append(" • Buod ›")
                             },
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -226,7 +236,7 @@ fun CharacterHeaderCard(
                     }
                 }
 
-                // Cash & Net Worth Column
+                // Cash & Net Cashflow Column
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
                         text = formatPesos(life.cashPesos),
@@ -235,7 +245,7 @@ fun CharacterHeaderCard(
                     )
                     if (life.age >= 18L) {
                         Text(
-                            text = "${formatPesos(netMonthly, showPlus = true)}/mo",
+                            text = "Net ${formatPesos(netMonthly, showPlus = true)}/mo",
                             style = MaterialTheme.typography.labelSmall,
                             color = if (netMonthly >= 0L) TropicalTeal else PinoyRed,
                             fontWeight = FontWeight.SemiBold
@@ -1833,6 +1843,369 @@ fun QuizChallengeDialog(
                 }
             }
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun LifeSummaryBottomSheet(
+    life: SavedLife,
+    onOpenDoctor: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val extra = life.extraState()
+    val bills = life.monthlyBills()
+    val payroll = life.mandatoryPayrollDeductions()
+    val people = remember(life.id, life.journalEntries, life.partnerName, life.childrenCount, life.parentsAlive) {
+        PinoyRelationshipEngine.resolveRelationships(life)
+    }
+    val livingPeople = people.filter { it.alive }
+    val partner = livingPeople.firstOrNull { it.role.isRomanticActive() }
+    val livingParents = livingPeople.count { it.role == RelationshipRole.MOTHER || it.role == RelationshipRole.FATHER }
+    val barkadaCount = livingPeople.count { it.role == RelationshipRole.FRIEND || it.role == RelationshipRole.COWORKER }
+    val netMonthly = life.netMonthlyCashflow()
+    val projectedYear = life.projectedAnnualNetSavings()
+    val netWorth = life.netWorthPesos()
+    val colPct = (life.regionalColMultiplier() * 100).toInt()
+    val efMonths = life.emergencyFundMonths()
+
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Hero Identity Banner
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(CircleShape)
+                        .background(Brush.linearGradient(listOf(JeepneyCrimson, ManilaSunGold))),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = life.characterName.take(1).uppercase(),
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = Color.White,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Buod ng Buhay",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = life.characterName,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "${GenderOption.fromRaw(life.gender).label} • Edad ${life.age} (${extra.calendarYear}) • Gen ${extra.generation}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "${life.hometown} (COL $colPct%) • ${life.socioEconomicClass().label}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = FiestaRoyalBlue,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+
+            // Status Chips
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                if (extra.hasActiveIllness) {
+                    AlertPill(
+                        text = "SAKIT: ${extra.activeIllness.label} (Doktor →)",
+                        bg = PinoyRed.copy(alpha = 0.16f),
+                        fg = PinoyRed,
+                        icon = Icons.Filled.LocalHospital,
+                        onClick = {
+                            onDismiss()
+                            onOpenDoctor()
+                        }
+                    )
+                } else {
+                    AlertPill("Walang Sakit", PinoyGreen.copy(alpha = 0.14f), PinoyGreen)
+                }
+                if (ValidIdType.PHILHEALTH in extra.ownedIds) {
+                    AlertPill("PhilHealth -40%", TropicalTeal.copy(alpha = 0.14f), TropicalTeal)
+                }
+                if (life.hasCompanyHmo()) {
+                    AlertPill("Company HMO -35%", PinoyGreen.copy(alpha = 0.14f), PinoyGreen)
+                }
+                if (life.hasSeniorOsca()) {
+                    AlertPill("OSCA Senior -20%", FiestaRoyalBlue.copy(alpha = 0.14f), FiestaRoyalBlue)
+                }
+                if (extra.hasDualCitizenship) {
+                    AlertPill("Dual Citizen", PinoyPurple.copy(alpha = 0.14f), PinoyPurple)
+                }
+                if (life.workingAbroad) {
+                    AlertPill("OFW (${extra.yearsAbroad} yrs)", FiestaRoyalBlue.copy(alpha = 0.14f), FiestaRoyalBlue)
+                }
+            }
+
+            // 1. Vital Stats Card
+            SummarySectionCard(title = "Kalagayan & Stats") {
+                SummaryStatRow("Kalusugan (Health)", life.health.toInt())
+                SummaryStatRow("Kasiyahan (Saya)", life.happiness.toInt())
+                SummaryStatRow("Talino (Smarts)", life.smarts.toInt())
+                SummaryStatRow("Porma (Looks)", life.looks.toInt())
+                SummaryStatRow("Pamilya Ties", life.familyTies.toInt())
+            }
+
+            // 2. Exact Salary, Bills & +1 TAON Cashflow Math
+            SummarySectionCard(title = "Sahod, Bayarin & +1 TAON Math") {
+                SummaryKeyVal("Gross Buwanang Sahod", "${formatPesos(life.monthlySalaryPesos)}/mo", PinoyGreen)
+                val sideIncome = (life.totalMonthlyIncome() - life.monthlySalaryPesos).coerceAtLeast(0L)
+                if (sideIncome > 0L) {
+                    SummaryKeyVal("Negosyo / Paupahan / Pension", "+${formatPesos(sideIncome)}/mo", TropicalTeal)
+                }
+                if (payroll.totalPesos > 0L) {
+                    SummaryKeyVal("SSS + PhilHealth + Pag-IBIG + Tax", "-${formatPesos(payroll.totalPesos)}/mo", PinoyRed)
+                }
+                val livingCostsOnly = (bills.totalPesos - payroll.totalPesos).coerceAtLeast(0L)
+                if (life.age >= 18L) {
+                    SummaryKeyVal(
+                        label = "Buwanang Bills, Pagkain & Essentials",
+                        value = "-${formatPesos(livingCostsOnly)}/mo",
+                        valueColor = JeepneyCrimson
+                    )
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                    SummaryKeyVal(
+                        label = "Net Buwanang Ipon (Net/mo)",
+                        value = "${formatPesos(netMonthly, showPlus = true)}/mo",
+                        valueColor = if (netMonthly >= 0L) PinoyGreen else PinoyRed,
+                        bold = true
+                    )
+                    SummaryKeyVal("× 12 Buwan", formatPesos(netMonthly * 12L, showPlus = true))
+                    if (life.estimated13thMonthPay() > 0L) {
+                        SummaryKeyVal(
+                            label = "+ 13th Month (${formatPesos(life.estimated13thMonthPay())}) - Pasko (${formatPesos(life.estimatedHolidayGastos())})",
+                            value = formatPesos(life.net13thMonthAfterHolidays(), showPlus = true),
+                            valueColor = TropicalTeal
+                        )
+                    }
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                    SummaryKeyVal(
+                        label = "Projected Cash sa +1 TAON",
+                        value = formatPesos(projectedYear, showPlus = true),
+                        valueColor = if (projectedYear >= 0L) PinoyGreen else PinoyRed,
+                        bold = true
+                    )
+                } else {
+                    SummaryKeyVal("Annual Baon Ipon (+1 TAON)", formatPesos(projectedYear, showPlus = true), PinoyGreen, bold = true)
+                }
+            }
+
+            // 3. Net Worth, Assets & Credit Card
+            SummarySectionCard(title = "Ari-arian, Ipon & Credit Score") {
+                SummaryKeyVal("Liquid Cash", formatPesos(life.cashPesos), PinoyGreen)
+                if (extra.mp2BalancePesos > 0L) {
+                    SummaryKeyVal("Pag-IBIG MP2 (6.5–7.5% tax-free)", formatPesos(extra.mp2BalancePesos), TropicalTeal)
+                }
+                if (extra.digitalBankPesos > 0L) {
+                    SummaryKeyVal("High-Yield Digital Bank (4.5%)", formatPesos(extra.digitalBankPesos), FiestaRoyalBlue)
+                }
+                if (extra.properties.isNotEmpty()) {
+                    SummaryKeyVal("Paupahan (${extra.properties.size} properties)", formatPesos(life.realEstatePortfolioValue()), FiestaRoyalBlue)
+                }
+                if (life.housing() == HousingTier.OWN_HOUSE) {
+                    SummaryKeyVal("Sariling Bahay Equity", formatPesos(2_500_000L))
+                }
+                if (extra.vehicle.resaleValuePesos() > 0L) {
+                    SummaryKeyVal("Sasakyan (${extra.vehicle.label})", formatPesos(extra.vehicle.resaleValuePesos()))
+                }
+                if (life.debt56Pesos > 0L) {
+                    SummaryKeyVal("5-6 Utang (20%)", "-${formatPesos(life.debt56Pesos)}", PinoyRed)
+                }
+                if (extra.bankLoanPesos > 0L) {
+                    SummaryKeyVal("SSS / Bank Salary Loan (10%)", "-${formatPesos(extra.bankLoanPesos)}", PinoyAmber)
+                }
+                if (life.unpaidBillsPesos > 0L) {
+                    SummaryKeyVal("Unpaid Bills", "-${formatPesos(life.unpaidBillsPesos)}", PinoyRed)
+                }
+                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                SummaryKeyVal("Total Net Worth", formatPesos(netWorth), PinoyGreen, bold = true)
+                SummaryKeyVal("PH Credit Score", "${extra.creditScore} / 850 (${life.creditScoreLabel()})", FiestaRoyalBlue)
+                SummaryKeyVal(
+                    label = "Emergency Fund & CPI Inflation",
+                    value = String.format(java.util.Locale.US, "%.1f mos • CPI %.1f%%", efMonths, extra.inflationPercent)
+                )
+            }
+
+            // 4. Education, Career & Adulting IDs
+            SummarySectionCard(title = "Edukasyon, Karera & Valid IDs") {
+                SummaryKeyVal("Kasalukuyang Trabaho", "${life.careerTitle} (${life.careerYears} yrs)")
+                SummaryKeyVal(
+                    label = "Edukasyon",
+                    value = buildString {
+                        append(life.education().label)
+                        if (life.degree != "NONE") append(" • ${life.degree}")
+                    }
+                )
+                SummaryKeyVal(
+                    label = "Lisensya & Sertipiko",
+                    value = buildList {
+                        if (life.prcLicensed) add("PRC Passer")
+                        if (life.tesdaCertified) add("TESDA NC II")
+                        if (extra.schoolClub != SchoolClubType.NONE) add(extra.schoolClub.label)
+                    }.ifEmpty { listOf("Wala pa") }.joinToString(" • ")
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "Philippine Valid IDs (${extra.ownedIds.size}/${ValidIdType.entries.size})",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = if (extra.ownedIds.isEmpty()) "Wala pa" else extra.ownedIds.joinToString(" • ") { it.name.replace("_", " ") },
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = FiestaRoyalBlue
+                    )
+                }
+                if (extra.criminalRecordCount > 0 || extra.barangayBlotterCount > 0) {
+                    SummaryKeyVal(
+                        label = "Legal Record",
+                        value = "Criminal: ${extra.criminalRecordCount} • Blotter: ${extra.barangayBlotterCount}",
+                        valueColor = PinoyRed
+                    )
+                }
+            }
+
+            // 5. Family, Lifestyle & Trophies
+            SummarySectionCard(title = "Pamilya, Lifestyle & Medalya") {
+                SummaryKeyVal(
+                    label = "Love Life",
+                    value = partner?.let { "${it.role.label}: ${it.name} (${it.yearsTogether} yrs)" } ?: "Single"
+                )
+                SummaryKeyVal("Pamilya & Barkada", "$livingParents Magulang • ${life.childrenCount} Anak • $barkadaCount Barkada")
+                SummaryKeyVal("Alagang Pet", extra.pet?.let { "${it.name} (${it.type.label}, ${it.age}y)" } ?: "Wala")
+                SummaryKeyVal("Tirahan & Kuryente", "${life.housing().label} • ${life.electric().label}")
+                SummaryKeyVal("Pagkain / Diet Plan", extra.diet.label)
+                SummaryKeyVal("Biyahe & Vlogger", "${extra.travelsCount} trips • ${extra.vloggerFollowers} followers")
+                SummaryKeyVal(
+                    label = "Mga Medalyang Pinoy",
+                    value = "${extra.milestones.size} / ${PinoyMilestone.entries.size} Unlocked",
+                    valueColor = PinoyAmber,
+                    bold = true
+                )
+            }
+
+            Button(
+                onClick = onDismiss,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("close_life_summary_button")
+            ) {
+                Text("Isara ang Buod")
+            }
+        }
+    }
+}
+
+@Composable
+private fun SummarySectionCard(
+    title: String,
+    content: @Composable () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary
+            )
+            content()
+        }
+    }
+}
+
+@Composable
+private fun SummaryStatRow(label: String, value: Int) {
+    val barColor = when {
+        value >= 65 -> PinoyGreen
+        value >= 35 -> PinoyAmber
+        else -> PinoyRed
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+            Text(
+                text = "$value / 100",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = barColor
+            )
+        }
+        LinearProgressIndicator(
+            progress = { value.coerceIn(0, 100) / 100f },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(RoundedCornerShape(50)),
+            color = barColor,
+            trackColor = barColor.copy(alpha = 0.16f),
+            strokeCap = StrokeCap.Round
+        )
+    }
+}
+
+@Composable
+private fun SummaryKeyVal(
+    label: String,
+    value: String,
+    valueColor: Color = MaterialTheme.colorScheme.onSurface,
+    bold: Boolean = false
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Top
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f).padding(end = 10.dp)
+        )
+        Text(
+            text = value,
+            style = if (bold) PesoMonoStyle.copy(fontSize = 13.sp) else MaterialTheme.typography.bodySmall,
+            fontWeight = if (bold) FontWeight.Bold else FontWeight.SemiBold,
+            color = valueColor
+        )
     }
 }
 

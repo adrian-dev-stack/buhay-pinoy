@@ -144,7 +144,13 @@ class AiEventRepository {
         return withTimeout(FALLBACK_TIMEOUT_MS) { block(fallbackModel) }
     }
 
+    @Volatile
+    private var appCheckUnavailableInSession: Boolean = false
+
     suspend fun generateSurpriseEvent(life: SavedLife): Result<LifeEvent> {
+        if (appCheckUnavailableInSession) {
+            return Result.failure(IllegalStateException("App Check unavailable; using local PinoyPlotTwistDeck."))
+        }
         val recentLog = life.parsedJournal().takeLast(3).joinToString(" | ") { "Age ${it.age}: ${it.text}" }
         val themeIdea = PinoyPlotTwistDeck.promptThemes.random()
         val prompt = """
@@ -184,7 +190,11 @@ class AiEventRepository {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to generate AI surprise event", e)
+            val msg = e.message.orEmpty().lowercase()
+            if ("app check" in msg || "too many attempts" in msg || "403" in msg) {
+                appCheckUnavailableInSession = true
+            }
+            Log.w(TAG, "AI event fallback triggered: ${e.message}")
             Result.failure(e)
         }
     }
